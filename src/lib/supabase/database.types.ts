@@ -1255,6 +1255,9 @@ isOneToOne: false
 "create_staff":
 { Args: { "p_building_ids": (string)[],"p_full_name": string,"p_job_title": string,"p_joining_date": string,"p_monthly_salary": number,"p_notes"?: string,"p_org": string,"p_phone": string,"p_profile_id"?: string }; Returns: string
                            },
+"dashboard_summary":
+{ Args: { "p_building": string,"p_from": string,"p_org": string,"p_to": string,"p_today": string }; Returns: Json
+                           },
 "has_permission":
 { Args: { "org": string,"perm": string }; Returns: boolean
                            },

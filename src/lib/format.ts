@@ -33,3 +33,22 @@ export function dueStatus(
   if (due.due_date && due.due_date < today) return "overdue";
   return Number(due.paid ?? 0) > 0 ? "partial" : "pending";
 }
+
+/** First and last day (YYYY-MM-DD) of a month given as YYYY-MM. */
+export function monthBounds(ym: string): { start: string; end: string } {
+  const [y, m] = ym.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { start: `${ym}-01`, end: `${ym}-${String(lastDay).padStart(2, "0")}` };
+}
+
+/** Accepts only a real YYYY-MM; anything else falls back. */
+export function parseMonth(value: string | undefined, fallback: string): string {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? "") ? (value as string) : fallback;
+}
+
+/** Accepts only a real YYYY-MM-DD; anything else falls back. */
+export function parseDay(value: string | undefined, fallback: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? "")) return fallback;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? (value as string) : fallback;
+}

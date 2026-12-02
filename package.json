@@ -21,6 +21,8 @@
     "verify:money": "node --env-file=.env.local scripts/verify-residents-fees.mjs",
     "verify:pages": "node --env-file=.env.local scripts/smoke-pages.mjs",
     "verify:e2e": "node --env-file=.env.local scripts/e2e-golden-path.mjs",
+    "verify:dashboard": "node --env-file=.env.local scripts/verify-dashboard.mjs",
+    "verify:reports": "node --env-file=.env.local scripts/verify-reports-ui.mjs",
     "verify:phase6": "node --env-file=.env.local scripts/verify-phase6.mjs"
   },
   "dependencies": {

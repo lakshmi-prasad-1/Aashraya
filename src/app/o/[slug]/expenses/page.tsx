@@ -4,7 +4,7 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 import { FileField } from "@/components/file-input";
-import { formatDate, formatMoney, todayIn } from "@/lib/format";
+import { formatDate, formatMoney, monthBounds, todayIn } from "@/lib/format";
 import {
   addExpenseCategory,
   addRecurringExpense,
@@ -19,13 +19,6 @@ const METHOD_LABEL: Record<string, string> = {
   cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other",
 };
 
-function monthBounds(ym: string) {
-  const [y, m] = ym.split("-").map(Number);
-  const start = `${ym}-01`;
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const end = `${ym}-${String(lastDay).padStart(2, "0")}`;
-  return { start, end };
-}
 
 export default async function ExpensesPage({
   params,

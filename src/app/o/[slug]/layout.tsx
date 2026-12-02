@@ -22,11 +22,13 @@ export default async function OrgLayout({ children, params }: { children: React.
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link href={`/o/${slug}`} className="font-semibold text-zinc-900">{org.name}</Link>
             <nav className="flex flex-wrap gap-4 text-sm text-zinc-600">
+              {canReports ? <Link href={`/o/${slug}/dashboard`} className={link}>Dashboard</Link> : null}
               <Link href={`/o/${slug}`} className={link}>Buildings</Link>
               <Link href={`/o/${slug}/residents`} className={link}>Residents</Link>
               {canFees ? <Link href={`/o/${slug}/fees`} className={link}>Fees</Link> : null}
               {canStaff ? <Link href={`/o/${slug}/staff`} className={link}>Staff</Link> : null}
               {canExpenses || canReports ? <Link href={`/o/${slug}/expenses`} className={link}>Expenses</Link> : null}
+              {canReports ? <Link href={`/o/${slug}/reports`} className={link}>Reports</Link> : null}
               {canTeam ? <Link href={`/o/${slug}/team`} className={link}>Team</Link> : null}
               {canSettings ? <Link href={`/o/${slug}/settings`} className={link}>Settings</Link> : null}
             </nav>
