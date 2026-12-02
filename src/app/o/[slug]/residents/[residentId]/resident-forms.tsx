@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { assignFee, recordPayment } from "@/features/fees/actions";
 import { ActionForm, Field, FormMessage, PendingProvider, Select, SubmitButton, useActionForm } from "@/components/ui";
+import { FileField } from "@/components/file-input";
 import { formatDate, formatMoney } from "@/lib/format";
 
 export type OpenDue = { due_id: string; label: string; due_date: string; outstanding: number };
@@ -45,7 +46,10 @@ export function RecordPaymentForm({
         <Field label="Date" name="paidOn" type="date" defaultValue={today} max={today} required />
         <Field label="Reference (UPI id, cheque no.)" name="reference" />
       </div>
-      <Field label="Note (optional)" name="note" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Note (optional)" name="note" />
+        <FileField label="Payment proof (optional)" name="proof" />
+      </div>
       {openDues.length > 0 ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-zinc-600">Choose which dues this pays (otherwise the oldest are paid first)</summary>

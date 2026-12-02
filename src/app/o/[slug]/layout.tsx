@@ -5,7 +5,14 @@ import { logout } from "@/app/login/actions";
 export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, user, can } = await getOrgContext(slug);
-  const [canTeam, canFees, canSettings] = await Promise.all([can("members.manage"), can("fees.view"), can("org.manage")]);
+  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings] = await Promise.all([
+    can("members.manage"),
+    can("fees.view"),
+    can("staff.view"),
+    can("expenses.manage"),
+    can("reports.view"),
+    can("org.manage"),
+  ]);
 
   const link = "hover:text-zinc-900";
   return (
@@ -18,6 +25,8 @@ export default async function OrgLayout({ children, params }: { children: React.
               <Link href={`/o/${slug}`} className={link}>Buildings</Link>
               <Link href={`/o/${slug}/residents`} className={link}>Residents</Link>
               {canFees ? <Link href={`/o/${slug}/fees`} className={link}>Fees</Link> : null}
+              {canStaff ? <Link href={`/o/${slug}/staff`} className={link}>Staff</Link> : null}
+              {canExpenses || canReports ? <Link href={`/o/${slug}/expenses`} className={link}>Expenses</Link> : null}
               {canTeam ? <Link href={`/o/${slug}/team`} className={link}>Team</Link> : null}
               {canSettings ? <Link href={`/o/${slug}/settings`} className={link}>Settings</Link> : null}
             </nav>

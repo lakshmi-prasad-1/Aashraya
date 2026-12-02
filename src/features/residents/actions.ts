@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
+import { saveAttachment } from "@/lib/storage/attachments";
+import { validateUploadedFile } from "@/lib/storage/validation";
 import type { FormState } from "@/app/login/actions";
 import { parseCustomFields, type FieldDef } from "./custom-fields";
 
@@ -176,4 +178,61 @@ export async function reactivateResident(_prev: FormState, formData: FormData): 
   if (!data?.length) return { error: "Not found, or you don't have permission." };
   revalidatePath(`/o/${slug}/residents`, "layout");
   return { success: "Resident is active again. Assign a bed and fees to start a new stay." };
+}
+
+export async function addResidentDocument(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  const docType = z.string().trim().min(1, "Choose a document type").max(60).safeParse(formData.get("docType"));
+  if (!residentId.success) return { error: "Invalid resident" };
+  if (!docType.success) return { error: docType.error.issues[0].message };
+
+  const fileCheck = await validateUploadedFile(formData.get("file"));
+  if (!fileCheck) return { error: "Choose a file to upload" };
+  if (!fileCheck.ok) return { error: fileCheck.error };
+
+  const supabase = await createClient();
+  const { data: resident } = await supabase
+    .from("residents")
+    .select("id, organization_id, building_id")
+    .eq("id", residentId.data)
+    .maybeSingle();
+  if (!resident) return { error: "Resident not found, or you don't have permission." };
+
+  const saved = await saveAttachment({
+    supabase,
+    orgId: resident.organization_id,
+    buildingId: resident.building_id,
+    entityType: "resident_document",
+    entityId: resident.id,
+    label: docType.data,
+    file: fileCheck,
+  });
+  if (!saved.ok) return { error: saved.error };
+
+  revalidatePath(`/o/${slug}/residents/${resident.id}`);
+  return { success: "Document uploaded" };
+}
+
+export async function archiveResidentDocument(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const attachmentId = uuid.safeParse(formData.get("attachmentId"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  if (!attachmentId.success || !residentId.success) return { error: "Invalid request" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("attachments")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", attachmentId.data)
+    .eq("entity_type", "resident_document")
+    .eq("entity_id", residentId.data)
+    .select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Not found, or you don't have permission." };
+
+  revalidatePath(`/o/${slug}/residents/${residentId.data}`);
+  return { success: "Document removed" };
 }

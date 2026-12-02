@@ -5,8 +5,9 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, dueStatus, formatDate, formatMoney, todayIn, type DueStatus } from "@/lib/format";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
+import { FileField } from "@/components/file-input";
 import {
-  checkInResident, checkOutResident, reactivateResident, transferResident, updateResident,
+  addResidentDocument, archiveResidentDocument, checkInResident, checkOutResident, reactivateResident, transferResident, updateResident,
 } from "@/features/residents/actions";
 import { addAdjustment, recordDeposit, renewAssignment, reversePayment } from "@/features/fees/actions";
 import { CustomFieldInputs, ResidentFields } from "@/features/residents/form-fields";
@@ -38,7 +39,7 @@ export default async function ResidentPage({
   const today = todayIn(org.timezone);
   const active = resident.status === "active";
 
-  const [building, types, defs, staysRes, freeBedsRes, currentBedRes] = await Promise.all([
+  const [building, types, defs, staysRes, freeBedsRes, currentBedRes, docsRes] = await Promise.all([
     supabase.from("buildings").select("id, name").eq("id", resident.building_id).single(),
     supabase.from("resident_types").select("id, name, includes_stay, includes_food").eq("organization_id", org.id).order("sort_order"),
     supabase.from("custom_field_definitions").select("id, key, label, field_type, options, required").eq("organization_id", org.id).eq("entity", "resident").is("archived_at", null).order("sort_order"),
@@ -47,7 +48,11 @@ export default async function ResidentPage({
       .eq("building_id", resident.building_id).eq("bed_status", "active").is("resident_id", null)
       .order("floor_order").order("room_label").order("bed_label"),
     supabase.from("bed_directory").select("bed_id, floor_label, room_label, bed_label, occupied_since").eq("resident_id", residentId).maybeSingle(),
+    supabase.from("attachments").select("id, label, file_name, mime_type, size_bytes, created_at")
+      .eq("organization_id", org.id).eq("entity_type", "resident_document").eq("entity_id", residentId).is("archived_at", null)
+      .order("created_at", { ascending: false }),
   ]);
+  const docs = docsRes.data ?? [];
   const type = (types.data ?? []).find((t) => t.id === resident.resident_type_id);
   const stays = staysRes.data ?? [];
   const freeBeds = freeBedsRes.data ?? [];
@@ -73,6 +78,17 @@ export default async function ResidentPage({
     : null;
   const dues = money?.[0].data ?? [];
   const payments = money?.[1].data ?? [];
+  const paymentIds = payments.map((p) => p.id);
+  const paymentProofsRes = canFeesView && paymentIds.length > 0
+    ? await supabase
+        .from("attachments")
+        .select("id, entity_id, file_name")
+        .eq("organization_id", org.id)
+        .eq("entity_type", "payment")
+        .in("entity_id", paymentIds)
+        .is("archived_at", null)
+    : null;
+  const proofByPayment = new Map((paymentProofsRes?.data ?? []).map((a) => [a.entity_id, a]));
   const balance = money?.[2].data ?? { outstanding: 0, credit: 0, deposit_balance: 0 };
   const assignments = money?.[3].data ?? [];
   const deposits = money?.[4].data ?? [];
@@ -236,10 +252,15 @@ export default async function ResidentPage({
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500"><tr><th className="py-1">Receipt</th><th>Date</th><th>Method</th><th className="text-right">Amount</th><th /></tr></thead>
               <tbody>
                 {payments.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">No payments yet.</td></tr> : null}
-                {payments.map((p) => (
+                {payments.map((p) => {
+                  const proof = proofByPayment.get(p.id);
+                  return (
                   <tr key={p.id} className="border-t border-zinc-100 align-top">
                     <td className="py-1.5">
                       <Link href={`/o/${slug}/receipts/${p.id}`} className="text-blue-700 hover:underline">{p.receipt_no}</Link>
+                      {proof ? (
+                        <a href={`/o/${slug}/files/${proof.id}`} target="_blank" rel="noreferrer" className="ml-2 text-xs text-blue-700 underline">Proof</a>
+                      ) : null}
                       {p.reversed_at ? <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">Reversed: {p.reverse_reason}</span> : null}
                     </td>
                     <td>{formatDate(p.paid_on)}</td>
@@ -257,7 +278,8 @@ export default async function ResidentPage({
                       ) : null}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -292,6 +314,47 @@ export default async function ResidentPage({
           ) : null}
         </section>
       ) : null}
+
+      {/* ---------------- ID documents ---------------- */}
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <h2 className="font-medium">ID documents</h2>
+        {docs.length === 0 ? (
+          <p className="mt-1 text-sm text-zinc-500">No ID documents uploaded yet.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-zinc-100 text-sm">
+            {docs.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <span className="font-medium">{d.label ?? "Document"}</span>
+                  <span className="ml-2 text-xs text-zinc-500">{d.file_name} · {Math.max(1, Math.round(d.size_bytes / 1024))} KB</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <a href={`/o/${slug}/files/${d.id}`} target="_blank" rel="noreferrer" className="text-sm text-blue-700 underline">Open</a>
+                  {canManage ? (
+                    <ActionForm action={archiveResidentDocument} hidden={{ slug, residentId, attachmentId: d.id }}>
+                      <SmallButton danger confirm="Remove this document?">Remove</SmallButton>
+                    </ActionForm>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {canManage ? (
+          <ActionForm action={addResidentDocument} hidden={hidden} className="mt-3 grid gap-3 border-t border-zinc-100 pt-3 sm:grid-cols-3 sm:items-end">
+            <Select label="Document type" name="docType" defaultValue="Aadhaar">
+              <option value="Aadhaar">Aadhaar</option>
+              <option value="PAN">PAN</option>
+              <option value="Passport">Passport</option>
+              <option value="Driving licence">Driving licence</option>
+              <option value="College / work ID">College / work ID</option>
+              <option value="Other">Other</option>
+            </Select>
+            <FileField label="File" name="file" required hint="JPG, PNG, WebP or PDF (max 5 MB)" />
+            <div><SubmitButton pendingText="Uploading…">Upload document</SubmitButton></div>
+          </ActionForm>
+        ) : null}
+      </section>
 
       {/* ---------------- Check-out ---------------- */}
       {canManage && active ? (

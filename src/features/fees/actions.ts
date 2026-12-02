@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
+import { saveAttachment } from "@/lib/storage/attachments";
+import { validateUploadedFile } from "@/lib/storage/validation";
 import { parseAmount, parsePeriod } from "./parse";
 import type { FormState } from "@/app/login/actions";
 
@@ -132,6 +134,9 @@ export async function recordPayment(_prev: FormState, formData: FormData): Promi
   if (!method.success) return { error: "Choose how it was paid" };
   if (!paidOn.success) return { error: "Enter a valid payment date" };
 
+  const proofCheck = await validateUploadedFile(formData.get("proof"));
+  if (proofCheck && !proofCheck.ok) return { error: proofCheck.error };
+
   const supabase = await createClient();
   const { data: paymentId, error } = await supabase.rpc("record_payment", {
     p_resident: residentId.data,
@@ -144,6 +149,30 @@ export async function recordPayment(_prev: FormState, formData: FormData): Promi
     p_due_ids: dueIds.data.length ? dueIds.data : undefined,
   });
   if (error) return { error: dbError(error) };
+
+  if (proofCheck?.ok && paymentId) {
+    const { data: payRow } = await supabase
+      .from("payments")
+      .select("organization_id, building_id")
+      .eq("id", paymentId)
+      .maybeSingle();
+    if (payRow) {
+      const saved = await saveAttachment({
+        supabase,
+        orgId: payRow.organization_id,
+        buildingId: payRow.building_id,
+        entityType: "payment",
+        entityId: paymentId,
+        label: "Payment proof",
+        file: proofCheck,
+      });
+      if (!saved.ok) {
+        refresh(slug);
+        return { success: `Payment recorded (proof upload failed: ${saved.error}).|${paymentId}` };
+      }
+    }
+  }
+
   refresh(slug);
   return { success: `Payment recorded.|${paymentId}` };
 }

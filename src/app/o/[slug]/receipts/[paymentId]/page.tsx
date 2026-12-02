@@ -18,12 +18,14 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
   const { data: payment } = await supabase.from("payments").select("*").eq("id", paymentId).eq("organization_id", org.id).maybeSingle();
   if (!payment) notFound();
 
-  const [resident, building, allocations, receivedBy] = await Promise.all([
+  const [resident, building, allocations, receivedBy, proofRes] = await Promise.all([
     supabase.from("residents").select("full_name, code, phone").eq("id", payment.resident_id).single(),
     supabase.from("buildings").select("name, address").eq("id", payment.building_id).single(),
     supabase.from("payment_allocations").select("due_id, amount").eq("payment_id", paymentId),
     payment.received_by ? supabase.from("profiles").select("full_name").eq("id", payment.received_by).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("attachments").select("id, file_name").eq("organization_id", org.id).eq("entity_type", "payment").eq("entity_id", paymentId).is("archived_at", null).maybeSingle(),
   ]);
+  const proof = proofRes.data;
   const dueIds = (allocations.data ?? []).map((a) => a.due_id);
   const dueRows = dueIds.length ? (await supabase.from("fee_dues").select("id, label").in("id", dueIds)).data ?? [] : [];
   const dueLabel = new Map(dueRows.map((d) => [d.id, d.label]));
@@ -71,6 +73,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
         {payment.note ? <p className="mt-3 text-sm text-zinc-600">Note: {payment.note}</p> : null}
         <p className="mt-8 text-xs text-zinc-500">Received by {receivedBy.data?.full_name ?? "—"}. This is a computer-generated receipt.</p>
       </article>
+      {proof ? (
+        <p className="mt-3 text-right text-sm print:hidden">
+          <a href={`/o/${slug}/files/${proof.id}`} target="_blank" rel="noreferrer" className="text-blue-700 underline">
+            Open attached payment proof ({proof.file_name})
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
