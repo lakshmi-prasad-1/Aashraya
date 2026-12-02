@@ -49,8 +49,16 @@ export async function signIn(user) {
 
 export async function finish(err) {
   if (err) { failures++; console.error("ERROR", err.message); }
-  for (const id of createdOrgs) await admin.from("organizations").delete().eq("id", id);
-  for (const id of createdUsers) await admin.auth.admin.deleteUser(id);
+  // Users first: organizations cannot be removed while they still have members, and that error used to be ignored,
+  // which left test organizations behind in the real project.
+  for (const id of createdUsers) {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    if (error) console.error(`cleanup: could not delete user ${id}: ${error.message}`);
+  }
+  for (const id of createdOrgs) {
+    const { error } = await admin.from("organizations").delete().eq("id", id);
+    if (error) { console.error(`cleanup: could not delete organization ${id}: ${error.message}`); failures++; }
+  }
   console.log(`cleanup done (${createdOrgs.length} orgs, ${createdUsers.length} users removed)`);
   console.log(failures === 0 ? "ALL CHECKS PASSED" : `${failures} CHECK(S) FAILED`);
   process.exit(failures === 0 ? 0 : 1);

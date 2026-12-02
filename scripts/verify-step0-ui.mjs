@@ -210,11 +210,11 @@ try {
     } catch {}
     await browser.close().catch(() => {});
   }
-  for (const id of extraOrgIds) await admin.from("organizations").delete().eq("id", id);
   for (const id of extraUserIds) await admin.auth.admin.deleteUser(id);
+  for (const id of extraOrgIds) await admin.from("organizations").delete().eq("id", id);
   await finish(e);
 }
 
-for (const id of extraOrgIds) await admin.from("organizations").delete().eq("id", id);
 for (const id of extraUserIds) await admin.auth.admin.deleteUser(id);
+for (const id of extraOrgIds) await admin.from("organizations").delete().eq("id", id);
 await finish();
