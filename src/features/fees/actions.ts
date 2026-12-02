@@ -1,0 +1,200 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { dbError } from "@/lib/db-error";
+import { parseAmount, parsePeriod } from "./parse";
+import type { FormState } from "@/app/login/actions";
+
+const uuid = z.string().uuid();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date").refine((d) => !Number.isNaN(Date.parse(d)), "Enter a valid date");
+const METHODS = ["cash", "upi", "bank_transfer", "card", "cheque", "other"] as const;
+
+function refresh(slug: string) {
+  revalidatePath(`/o/${slug}`, "layout");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+export async function createFeePlan(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const name = z.string().trim().min(1, "Enter a plan name").max(80).safeParse(formData.get("name"));
+  const amount = parseAmount(formData.get("amount"), true);
+  const period = parsePeriod(formData.get("period"), formData.get("customMonths"));
+  const service = z.enum(["stay", "food", "other"]).safeParse(formData.get("service"));
+  const buildingId = z.string().uuid().nullable().safeParse(formData.get("buildingId") || null);
+  if (!name.success) return { error: name.error.issues[0].message };
+  if (!amount.ok) return { error: amount.error };
+  if (!period.ok) return { error: period.error };
+  if (!service.success || !buildingId.success) return { error: "Check the plan details" };
+
+  const supabase = await createClient();
+  const { data: org } = await supabase.from("organizations").select("id").eq("slug", slug).maybeSingle();
+  if (!org) return { error: "Organization not found" };
+
+  const { error } = await supabase.from("fee_plans").insert({
+    organization_id: org.id, building_id: buildingId.data, name: name.data, service: service.data,
+    amount: amount.value, period_months: period.months,
+  });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: "Fee plan created" };
+}
+
+export async function archiveFeePlan(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const id = uuid.safeParse(formData.get("id"));
+  if (!id.success) return { error: "Invalid plan" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("fee_plans").update({ archived_at: new Date().toISOString() }).eq("id", id.data).is("archived_at", null).select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Not found, or you don't have permission." };
+  refresh(slug);
+  return { success: "Plan removed (fees already assigned are not changed)" };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+export async function assignFee(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  const planId = z.string().uuid().nullable().safeParse(formData.get("planId") || null);
+  const start = date.safeParse(formData.get("startDate"));
+  const terms = z.coerce.number().int().min(1, "Terms must be at least 1").max(60, "At most 60 terms").safeParse(formData.get("terms") || 1);
+  const offset = z.coerce.number().int().min(-60).max(365).safeParse(formData.get("dueOffset") || 0);
+  if (!residentId.success || !planId.success) return { error: "Invalid request" };
+  if (!start.success) return { error: "Enter a valid start date" };
+  if (!terms.success) return { error: terms.error.issues[0].message };
+  if (!offset.success) return { error: "Due date offset must be between -60 and 365 days" };
+
+  // With a plan, amount/period are optional overrides; without one they are required.
+  const rawAmount = formData.get("amount");
+  const hasAmount = typeof rawAmount === "string" && rawAmount.trim() !== "";
+  const amount = hasAmount ? parseAmount(rawAmount, true) : null;
+  if (amount && !amount.ok) return { error: amount.error };
+  if (!planId.data && !amount) return { error: "Enter the amount" };
+
+  const periodRaw = String(formData.get("period") ?? "");
+  let periodMonths: number | null = null;
+  if (periodRaw !== "plan") {
+    const period = parsePeriod(periodRaw, formData.get("customMonths"));
+    if (!period.ok) return { error: period.error };
+    periodMonths = period.months;
+  }
+  if (!planId.data && periodRaw === "plan") return { error: "Choose how often this fee repeats" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("assign_fee", {
+    p_resident: residentId.data,
+    p_plan: planId.data,
+    p_label: String(formData.get("label") ?? ""),
+    p_amount: amount && amount.ok ? amount.value : null,
+    p_period_months: periodMonths,
+    p_start: start.data,
+    p_terms: terms.data,
+    p_due_offset_days: offset.data,
+  });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: "Fee assigned and dues created" };
+}
+
+export async function renewAssignment(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const id = uuid.safeParse(formData.get("assignmentId"));
+  const terms = z.coerce.number().int().min(1).max(60).safeParse(formData.get("terms"));
+  if (!id.success || !terms.success) return { error: "Choose how many terms to add (1 to 60)" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("renew_assignment", { p_assignment: id.data, p_terms: terms.data });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: `${terms.data} more term(s) added` };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+export async function recordPayment(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  const amount = parseAmount(formData.get("amount"), true);
+  const method = z.enum(METHODS).safeParse(formData.get("method"));
+  const paidOn = date.safeParse(formData.get("paidOn"));
+  const key = uuid.safeParse(formData.get("idempotencyKey"));
+  const dueIds = z.array(uuid).safeParse(formData.getAll("dueIds"));
+  if (!residentId.success || !key.success || !dueIds.success) return { error: "Invalid request. Refresh the page and try again." };
+  if (!amount.ok) return { error: amount.error };
+  if (!method.success) return { error: "Choose how it was paid" };
+  if (!paidOn.success) return { error: "Enter a valid payment date" };
+
+  const supabase = await createClient();
+  const { data: paymentId, error } = await supabase.rpc("record_payment", {
+    p_resident: residentId.data,
+    p_amount: amount.value,
+    p_method: method.data,
+    p_reference: String(formData.get("reference") ?? "").slice(0, 100),
+    p_paid_on: paidOn.data,
+    p_note: String(formData.get("note") ?? "").slice(0, 300),
+    p_idempotency: key.data,
+    p_due_ids: dueIds.data.length ? dueIds.data : null,
+  });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: `Payment recorded.|${paymentId}` };
+}
+
+export async function reversePayment(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const id = uuid.safeParse(formData.get("paymentId"));
+  const reason = z.string().trim().min(1, "Give a reason").max(300).safeParse(formData.get("reason"));
+  if (!id.success) return { error: "Invalid payment" };
+  if (!reason.success) return { error: reason.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("reverse_payment", { p_payment: id.data, p_reason: reason.data });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: "Payment reversed. The money is no longer counted against the dues." };
+}
+
+export async function addAdjustment(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const dueId = uuid.safeParse(formData.get("dueId"));
+  const kind = z.enum(["discount", "waiver", "penalty"]).safeParse(formData.get("kind"));
+  const amount = parseAmount(formData.get("amount"), true);
+  const reason = z.string().trim().min(1, "Give a reason").max(300).safeParse(formData.get("reason"));
+  if (!dueId.success || !kind.success) return { error: "Invalid request" };
+  if (!amount.ok) return { error: amount.error };
+  if (!reason.success) return { error: reason.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_adjustment", { p_due: dueId.data, p_kind: kind.data, p_amount: amount.value, p_reason: reason.data });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: "Adjustment recorded" };
+}
+
+export async function recordDeposit(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  const kind = z.enum(["received", "deduction", "refund"]).safeParse(formData.get("kind"));
+  const amount = parseAmount(formData.get("amount"), true);
+  const method = z.enum(METHODS).safeParse(formData.get("method"));
+  const on = date.safeParse(formData.get("date"));
+  if (!residentId.success || !kind.success || !method.success) return { error: "Invalid request" };
+  if (!amount.ok) return { error: amount.error };
+  if (!on.success) return { error: "Enter a valid date" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("record_deposit", {
+    p_resident: residentId.data, p_kind: kind.data, p_amount: amount.value, p_method: method.data,
+    p_reference: String(formData.get("reference") ?? "").slice(0, 100), p_date: on.data, p_note: String(formData.get("note") ?? "").slice(0, 300),
+  });
+  if (error) return { error: dbError(error) };
+  refresh(slug);
+  return { success: "Deposit entry recorded" };
+}

@@ -6,21 +6,45 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:test": "supabase test db",
+    "db:reset": "supabase db reset",
+    "verify:isolation": "node --env-file=.env.local scripts/verify-isolation.mjs",
+    "create-admin": "node --env-file=.env.local scripts/create-platform-admin.mjs",
+    "verify:structure": "node --env-file=.env.local scripts/verify-structure.mjs",
+    "db:status": "node --env-file=.env.local scripts/db.mjs status",
+    "db:push": "node --env-file=.env.local scripts/db.mjs push",
+    "db:mark-applied": "node --env-file=.env.local scripts/db.mjs mark-applied",
+    "verify:money": "node --env-file=.env.local scripts/verify-residents-fees.mjs",
+    "verify:pages": "node --env-file=.env.local scripts/smoke-pages.mjs",
+    "verify:e2e": "node --env-file=.env.local scripts/e2e-golden-path.mjs"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.10",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.4",
+    "date-fns": "^4.4.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "react-hook-form": "^7.92.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright": "^1.65.2",
+    "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

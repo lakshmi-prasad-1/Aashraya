@@ -1,0 +1,179 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { dbError } from "@/lib/db-error";
+import type { FormState } from "@/app/login/actions";
+import { parseCustomFields, type FieldDef } from "./custom-fields";
+
+const uuid = z.string().uuid();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date").refine((d) => !Number.isNaN(Date.parse(d)), "Enter a valid date");
+const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+const phone = z
+  .string().trim().max(20).optional()
+  .refine((v) => !v || /^[0-9+\-\s()]{6,20}$/.test(v), "Phone numbers can only have digits, +, - and spaces")
+  .transform((v) => v || null);
+
+const detailsSchema = z.object({
+  fullName: z.string().trim().min(1, "Enter the resident's name").max(100),
+  residentTypeId: uuid,
+  phone,
+  altPhone: phone,
+  guardianName: optional(100),
+  guardianPhone: phone,
+  address: optional(300),
+  notes: optional(500),
+  joinDate: date,
+});
+
+function readDetails(formData: FormData) {
+  return detailsSchema.safeParse({
+    fullName: formData.get("fullName"),
+    residentTypeId: formData.get("residentTypeId"),
+    phone: formData.get("phone") ?? "",
+    altPhone: formData.get("altPhone") ?? "",
+    guardianName: formData.get("guardianName") ?? "",
+    guardianPhone: formData.get("guardianPhone") ?? "",
+    address: formData.get("address") ?? "",
+    notes: formData.get("notes") ?? "",
+    joinDate: formData.get("joinDate"),
+  });
+}
+
+async function loadFieldDefs(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string): Promise<FieldDef[]> {
+  const { data } = await supabase
+    .from("custom_field_definitions").select("id, key, label, field_type, options, required")
+    .eq("organization_id", orgId).eq("entity", "resident").is("archived_at", null).order("sort_order");
+  return (data ?? []) as FieldDef[];
+}
+
+export async function createResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const buildingId = uuid.safeParse(formData.get("buildingId"));
+  if (!buildingId.success) return { error: "Choose a building" };
+  const details = readDetails(formData);
+  if (!details.success) return { error: details.error.issues[0].message };
+
+  const supabase = await createClient();
+  const { data: building } = await supabase.from("buildings").select("id, organization_id").eq("id", buildingId.data).maybeSingle();
+  if (!building) return { error: "Building not found" };
+
+  const custom = parseCustomFields(formData, await loadFieldDefs(supabase, building.organization_id));
+  if (!custom.ok) return { error: custom.error };
+
+  const bedId = uuid.safeParse(formData.get("bedId") || undefined);
+  const v = details.data;
+  const { data: resident, error } = await supabase
+    .from("residents")
+    .insert({
+      organization_id: building.organization_id, building_id: building.id, resident_type_id: v.residentTypeId,
+      full_name: v.fullName, phone: v.phone, alt_phone: v.altPhone, guardian_name: v.guardianName,
+      guardian_phone: v.guardianPhone, address: v.address, notes: v.notes, join_date: v.joinDate, custom: custom.values,
+    })
+    .select("id")
+    .single();
+  if (error || !resident) return { error: error ? dbError(error) : "Could not save the resident" };
+
+  let notice = "";
+  if (bedId.success) {
+    const { error: stayError } = await supabase.rpc("check_in", { p_resident: resident.id, p_bed: bedId.data, p_start: v.joinDate });
+    if (stayError) notice = `?notice=${encodeURIComponent(`Saved, but the bed could not be assigned: ${dbError(stayError)}`)}`;
+  }
+  revalidatePath(`/o/${slug}/residents`);
+  redirect(`/o/${slug}/residents/${resident.id}${notice}`);
+}
+
+export async function updateResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const id = uuid.safeParse(formData.get("residentId"));
+  if (!id.success) return { error: "Invalid resident" };
+  const details = readDetails(formData);
+  if (!details.success) return { error: details.error.issues[0].message };
+
+  const supabase = await createClient();
+  const { data: current } = await supabase.from("residents").select("id, organization_id").eq("id", id.data).maybeSingle();
+  if (!current) return { error: "Resident not found" };
+  const custom = parseCustomFields(formData, await loadFieldDefs(supabase, current.organization_id));
+  if (!custom.ok) return { error: custom.error };
+
+  const v = details.data;
+  const { data, error } = await supabase
+    .from("residents")
+    .update({
+      resident_type_id: v.residentTypeId, full_name: v.fullName, phone: v.phone, alt_phone: v.altPhone,
+      guardian_name: v.guardianName, guardian_phone: v.guardianPhone, address: v.address, notes: v.notes,
+      join_date: v.joinDate, custom: custom.values,
+    })
+    .eq("id", id.data)
+    .select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Not found, or you don't have permission." };
+  revalidatePath(`/o/${slug}/residents`, "layout");
+  return { success: "Details saved" };
+}
+
+export async function checkInResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const parsed = z.object({ residentId: uuid, bedId: uuid, date }).safeParse({
+    residentId: formData.get("residentId"), bedId: formData.get("bedId"), date: formData.get("date"),
+  });
+  if (!parsed.success) return { error: "Choose a bed and a date" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("check_in", { p_resident: parsed.data.residentId, p_bed: parsed.data.bedId, p_start: parsed.data.date });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/o/${slug}/residents`, "layout");
+  return { success: "Checked in" };
+}
+
+export async function transferResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const parsed = z.object({ residentId: uuid, bedId: uuid, date }).safeParse({
+    residentId: formData.get("residentId"), bedId: formData.get("bedId"), date: formData.get("date"),
+  });
+  if (!parsed.success) return { error: "Choose the new bed and the move date" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("transfer_bed", { p_resident: parsed.data.residentId, p_new_bed: parsed.data.bedId, p_date: parsed.data.date });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/o/${slug}/residents`, "layout");
+  return { success: "Moved to the new bed" };
+}
+
+export async function checkOutResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const parsed = z
+    .object({ residentId: uuid, date, waive: z.boolean(), reason: z.string().trim().max(300) })
+    .safeParse({
+      residentId: formData.get("residentId"), date: formData.get("date"),
+      waive: formData.get("waive") === "on", reason: String(formData.get("reason") ?? ""),
+    });
+  if (!parsed.success) return { error: "Enter the check-out date" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("check_out", {
+    p_resident: parsed.data.residentId, p_date: parsed.data.date, p_waive_remaining: parsed.data.waive, p_reason: parsed.data.reason,
+  });
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/o/${slug}/residents`, "layout");
+  return { success: "Checked out" };
+}
+
+export async function reactivateResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const id = uuid.safeParse(formData.get("residentId"));
+  if (!id.success) return { error: "Invalid resident" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("residents").update({ status: "active", left_on: null }).eq("id", id.data).eq("status", "left").select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Not found, or you don't have permission." };
+  revalidatePath(`/o/${slug}/residents`, "layout");
+  return { success: "Resident is active again. Assign a bed and fees to start a new stay." };
+}
