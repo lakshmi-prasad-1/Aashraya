@@ -1,0 +1,50 @@
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { getOrgContext } from "@/lib/auth/org-context";
+import { createClient } from "@/lib/supabase/server";
+import { formatDate } from "@/lib/format";
+import { loadReceipt } from "@/features/fees/receipt-data";
+import { buildReceiptPdf } from "@/lib/pdf/receipt";
+
+export const dynamic = "force-dynamic";
+
+const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other" };
+// Standard PDF fonts have no rupee sign, so receipts print "Rs."
+const money = (n: number) => `Rs. ${new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; paymentId: string }> }) {
+  const { slug, paymentId } = await params;
+  if (!z.string().uuid().safeParse(paymentId).success) notFound();
+  const { org, can } = await getOrgContext(slug);
+  if (!(await can("fees.view"))) notFound();
+
+  const supabase = await createClient();
+  const r = await loadReceipt(supabase, org.id, paymentId);
+  if (!r) notFound();
+  const p = r.payment;
+
+  const lines = r.lines.map((l) => ({ label: l.label, amountText: money(l.amount) }));
+  if (r.advance > 0) lines.push({ label: "Advance (kept as credit)", amountText: money(r.advance) });
+
+  const bytes = await buildReceiptPdf({
+    orgName: org.name,
+    buildingLine: `${r.buildingName}${r.buildingAddress ? ` - ${r.buildingAddress}` : ""}`,
+    receiptNo: p.receipt_no,
+    dateText: formatDate(p.paid_on),
+    residentLine: `${r.residentName} (${r.residentCode})`,
+    paidByLine: `${METHOD[p.method] ?? p.method}${p.reference ? ` - ${p.reference}` : ""}`,
+    lines,
+    totalText: money(Number(p.amount)),
+    note: p.note,
+    receivedBy: r.receivedBy,
+    reversedText: p.reversed_at ? `REVERSED on ${formatDate(p.reversed_at)}: ${p.reverse_reason}. This receipt is no longer valid.` : null,
+  });
+
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="Receipt-${p.receipt_no}.pdf"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

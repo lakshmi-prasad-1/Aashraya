@@ -5,6 +5,7 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney } from "@/lib/format";
 import { PrintButton } from "./print-button";
+import { loadReceipt } from "@/features/fees/receipt-data";
 
 const METHOD_LABEL: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other" };
 
@@ -15,34 +16,23 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
   if (!(await can("fees.view"))) notFound();
   const supabase = await createClient();
 
-  const { data: payment } = await supabase.from("payments").select("*").eq("id", paymentId).eq("organization_id", org.id).maybeSingle();
-  if (!payment) notFound();
-
-  const [resident, building, allocations, receivedBy, proofRes] = await Promise.all([
-    supabase.from("residents").select("full_name, code, phone").eq("id", payment.resident_id).single(),
-    supabase.from("buildings").select("name, address").eq("id", payment.building_id).single(),
-    supabase.from("payment_allocations").select("due_id, amount").eq("payment_id", paymentId),
-    payment.received_by ? supabase.from("profiles").select("full_name").eq("id", payment.received_by).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("attachments").select("id, file_name").eq("organization_id", org.id).eq("entity_type", "payment").eq("entity_id", paymentId).is("archived_at", null).maybeSingle(),
-  ]);
-  const proof = proofRes.data;
-  const dueIds = (allocations.data ?? []).map((a) => a.due_id);
-  const dueRows = dueIds.length ? (await supabase.from("fee_dues").select("id, label").in("id", dueIds)).data ?? [] : [];
-  const dueLabel = new Map(dueRows.map((d) => [d.id, d.label]));
-  const allocated = (allocations.data ?? []).reduce((s, a) => s + Number(a.amount), 0);
-  const advance = Number(payment.amount) - allocated;
+  const r = await loadReceipt(supabase, org.id, paymentId);
+  if (!r) notFound();
+  const payment = r.payment;
+  const advance = r.advance;
+  const proof = r.proof;
 
   return (
     <div className="mx-auto max-w-xl">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <Link href={`/o/${slug}/residents/${payment.resident_id}`} className="text-sm text-blue-700 hover:underline">← Back to resident</Link>
-        <PrintButton />
+        <div className="flex items-center gap-3"><a href={`/o/${slug}/receipts/${paymentId}/pdf`} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">Download PDF</a><PrintButton /></div>
       </div>
 
       <article className="rounded-lg border border-zinc-300 bg-white p-8 print:border-0 print:p-0">
         <header className="border-b border-zinc-300 pb-3 text-center">
           <h1 className="text-xl font-semibold">{org.name}</h1>
-          <p className="text-sm text-zinc-600">{building.data?.name}{building.data?.address ? ` · ${building.data.address}` : ""}</p>
+          <p className="text-sm text-zinc-600">{r.buildingName}{r.buildingAddress ? ` · ${r.buildingAddress}` : ""}</p>
           <p className="mt-2 text-sm font-medium tracking-wide">PAYMENT RECEIPT</p>
         </header>
 
@@ -55,15 +45,15 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
         <dl className="mt-4 grid grid-cols-2 gap-y-2 text-sm">
           <dt className="text-zinc-500">Receipt no.</dt><dd className="text-right font-medium">{payment.receipt_no}</dd>
           <dt className="text-zinc-500">Date</dt><dd className="text-right">{formatDate(payment.paid_on)}</dd>
-          <dt className="text-zinc-500">Received from</dt><dd className="text-right">{resident.data?.full_name} ({resident.data?.code})</dd>
+          <dt className="text-zinc-500">Received from</dt><dd className="text-right">{r.residentName} ({r.residentCode})</dd>
           <dt className="text-zinc-500">Paid by</dt><dd className="text-right">{METHOD_LABEL[payment.method]}{payment.reference ? ` · ${payment.reference}` : ""}</dd>
         </dl>
 
         <table className="mt-5 w-full text-left text-sm">
           <thead className="border-b border-zinc-300 text-xs uppercase text-zinc-500"><tr><th className="py-1">Towards</th><th className="text-right">Amount</th></tr></thead>
           <tbody>
-            {(allocations.data ?? []).map((a) => (
-              <tr key={a.due_id} className="border-b border-zinc-100"><td className="py-1.5">{dueLabel.get(a.due_id) ?? "Fee"}</td><td className="text-right">{formatMoney(a.amount, org.currency)}</td></tr>
+            {r.lines.map((a) => (
+              <tr key={a.dueId} className="border-b border-zinc-100"><td className="py-1.5">{a.label}</td><td className="text-right">{formatMoney(a.amount, org.currency)}</td></tr>
             ))}
             {advance > 0 ? <tr className="border-b border-zinc-100"><td className="py-1.5">Advance (kept as credit)</td><td className="text-right">{formatMoney(advance, org.currency)}</td></tr> : null}
           </tbody>
@@ -71,7 +61,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
         </table>
 
         {payment.note ? <p className="mt-3 text-sm text-zinc-600">Note: {payment.note}</p> : null}
-        <p className="mt-8 text-xs text-zinc-500">Received by {receivedBy.data?.full_name ?? "—"}. This is a computer-generated receipt.</p>
+        <p className="mt-8 text-xs text-zinc-500">Received by {r.receivedBy ?? "—"}. This is a computer-generated receipt.</p>
       </article>
       {proof ? (
         <p className="mt-3 text-right text-sm print:hidden">

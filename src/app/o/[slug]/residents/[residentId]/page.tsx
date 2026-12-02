@@ -1,3 +1,4 @@
+import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -112,6 +113,12 @@ export default async function ResidentPage({
           <p className="text-sm text-zinc-600">
             {building.data?.name} · {type?.name} · {resident.phone ?? "no phone"} · joined {formatDate(resident.join_date)}
           </p>
+          {canFeesView && active && outstanding > 0 ? (() => {
+            const link = whatsappLink(resident.phone, reminderMessage({ residentName: resident.full_name, orgName: org.name, buildingName: building.data?.name, amountText: formatMoney(outstanding, cur), oldestDueText: openDues[0] ? formatDate(openDues[0].due_date) : null }));
+            return link
+              ? <a href={link} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-green-700 underline">Send payment reminder on WhatsApp</a>
+              : <p className="mt-1 text-xs text-zinc-400">Add a valid mobile number to send a WhatsApp reminder.</p>;
+          })() : null}
         </div>
         {canFeesView ? (
           <div className="flex gap-3 text-sm">

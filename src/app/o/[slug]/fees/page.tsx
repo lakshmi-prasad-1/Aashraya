@@ -5,6 +5,7 @@ import { formatDate, formatMoney, todayIn } from "@/lib/format";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 import { archiveFeePlan, createFeePlan } from "@/features/fees/actions";
 import { redirect } from "next/navigation";
+import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
@@ -21,7 +22,7 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
   const [duesRes, paymentsRes, residentsRes, plansRes, buildingsRes, creditRes] = await Promise.all([
     supabase.from("due_balances").select("resident_id, due_date, outstanding").eq("organization_id", org.id).gt("outstanding", 0).order("due_date").limit(5000),
     supabase.from("payments").select("amount").eq("organization_id", org.id).is("reversed_at", null).gte("paid_on", monthStart).limit(10000),
-    supabase.from("residents").select("id, full_name, code, building_id").eq("organization_id", org.id).limit(5000),
+    supabase.from("residents").select("id, full_name, code, building_id, phone").eq("organization_id", org.id).limit(5000),
     supabase.from("fee_plans").select("id, name, amount, period_months, service, building_id").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("resident_balances").select("credit").eq("organization_id", org.id).gt("credit", 0).limit(5000),
@@ -82,10 +83,10 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
-              <tr><th className="py-1">Resident</th><th>Building</th><th>Oldest due</th><th className="text-right">Overdue</th><th className="text-right">Total owed</th></tr>
+              <tr><th className="py-1">Resident</th><th>Building</th><th>Oldest due</th><th className="text-right">Overdue</th><th className="text-right">Total owed</th><th className="print:hidden"><span className="sr-only">Remind</span></th></tr>
             </thead>
             <tbody>
-              {ranked.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">Nothing is overdue. 🎉</td></tr> : null}
+              {ranked.length === 0 ? <tr><td colSpan={6} className="py-4 text-center text-zinc-400">Nothing is overdue. 🎉</td></tr> : null}
               {ranked.map(([id, v]) => {
                 const r = resident.get(id);
                 return (
@@ -95,6 +96,14 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
                     <td>{formatDate(v.oldest)}</td>
                     <td className="text-right font-medium text-red-700">{formatMoney(v.overdue, cur)}</td>
                     <td className="text-right">{formatMoney(v.owed, cur)}</td>
+                    <td className="pl-3 text-right print:hidden">
+                      {(() => {
+                        const link = r ? whatsappLink(r.phone, reminderMessage({ residentName: r.full_name, orgName: org.name, buildingName: buildingName.get(r.building_id), amountText: formatMoney(v.overdue, cur), oldestDueText: formatDate(v.oldest) })) : null;
+                        return link
+                          ? <a href={link} target="_blank" rel="noreferrer" className="text-xs text-green-700 underline" aria-label={`Remind ${r?.full_name} on WhatsApp`}>WhatsApp</a>
+                          : <span className="text-xs text-zinc-400" title="No valid phone number">no phone</span>;
+                      })()}
+                    </td>
                   </tr>
                 );
               })}
