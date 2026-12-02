@@ -25,6 +25,7 @@
     "verify:reports": "node --env-file=.env.local scripts/verify-reports-ui.mjs",
     "verify:import": "node --env-file=.env.local scripts/verify-import.mjs",
     "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs",
+    "verify:phase8": "node --env-file=.env.local scripts/verify-phase8.mjs",
     "verify:phase6": "node --env-file=.env.local scripts/verify-phase6.mjs"
   },
   "dependencies": {
