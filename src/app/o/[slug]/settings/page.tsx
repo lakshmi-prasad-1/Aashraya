@@ -18,10 +18,10 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Resident types</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Resident types</h2>
         <p className="mb-3 text-sm text-zinc-600">
           Decide who gets what. A &ldquo;Food only&rdquo; person never needs a bed; a &ldquo;Stay only&rdquo; person is simply never charged a food fee unless you assign one.
         </p>
@@ -44,8 +44,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
         </ActionForm>
       </section>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Resident form: your own fields</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Resident form: your own fields</h2>
         <p className="mb-3 text-sm text-zinc-600">
           Name, phone, guardian and address are always there. Add anything else you need to keep, such as company, course, blood group or ID number.
         </p>
@@ -74,7 +74,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           </div>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-zinc-700">Options (only for &ldquo;Choose from a list&rdquo;, one per line)</span>
-            <textarea name="options" rows={3} className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base" />
+            <textarea name="options" rows={3} className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-base" />
           </label>
           <SubmitButton>Add field</SubmitButton>
         </ActionForm>

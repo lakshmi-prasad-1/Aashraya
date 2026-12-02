@@ -62,7 +62,7 @@ try {
   await noOverflow(po, "/dashboard");
   const { data: sum } = await cOwner.rpc("dashboard_summary", { p_org: org, p_building: null, p_from: `${today.slice(0, 7)}-01`, p_to: new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).toISOString().slice(0, 10), p_today: today });
   const body = await po.locator("main").innerText();
-  const rupee = (n) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(n);
+  const rupee = (n) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
   check("dashboard shows the collected figure from the database (₹4,234)", Number(sum.collected) === 4234 && body.includes(rupee(sum.collected)), rupee(sum.collected));
   check("dashboard shows the outstanding figure (₹10,766)", Number(sum.outstanding) === 10766 && body.includes(rupee(sum.outstanding)), rupee(sum.outstanding));
   check("dashboard shows the spending figure (₹777)", body.includes(rupee(777)));

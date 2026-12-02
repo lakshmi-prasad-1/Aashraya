@@ -1,48 +1,43 @@
-import Link from "next/link";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { logout } from "@/app/login/actions";
+import { createClient } from "@/lib/supabase/server";
+import { AppShell, type NavItem } from "@/components/app-shell";
 
 export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, user, can } = await getOrgContext(slug);
   const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings] = await Promise.all([
-    can("members.manage"),
-    can("fees.view"),
-    can("staff.view"),
-    can("expenses.manage"),
-    can("reports.view"),
-    can("org.manage"),
+    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"),
   ]);
 
-  const link = "hover:text-zinc-900";
+  const supabase = await createClient();
+  const { data: membership } = await supabase
+    .from("org_members").select("roles(name)").eq("organization_id", org.id).eq("profile_id", user.id).maybeSingle();
+  const role = Array.isArray(membership?.roles) ? membership?.roles[0]?.name : (membership?.roles as { name: string } | null | undefined)?.name;
+
+  const base = `/o/${slug}`;
+  const items: NavItem[] = [
+    ...(canReports ? [{ href: `${base}/dashboard`, label: "Dashboard", icon: "dashboard" as const, group: "Overview" }] : []),
+    { href: base, label: "Buildings", icon: "building", group: "Overview", exact: true },
+    { href: `${base}/residents`, label: "Residents", icon: "users", group: "People" },
+    ...(canStaff ? [{ href: `${base}/staff`, label: "Staff", icon: "briefcase" as const, group: "People" }] : []),
+    ...(canTeam ? [{ href: `${base}/team`, label: "Team", icon: "shield" as const, group: "People" }] : []),
+    ...(canFees ? [{ href: `${base}/fees`, label: "Fees", icon: "rupee" as const, group: "Money" }] : []),
+    ...(canExpenses || canReports ? [{ href: `${base}/expenses`, label: "Expenses", icon: "receipt" as const, group: "Money" }] : []),
+    ...(canReports ? [{ href: `${base}/reports`, label: "Reports", icon: "chart" as const, group: "Money" }] : []),
+    ...(canSettings ? [{ href: `${base}/settings`, label: "Settings", icon: "cog" as const, group: "Admin" }] : []),
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-50">
-      <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href={`/o/${slug}`} className="font-semibold text-zinc-900">{org.name}</Link>
-            <nav className="flex flex-wrap gap-4 text-sm text-zinc-600">
-              {canReports ? <Link href={`/o/${slug}/dashboard`} className={link}>Dashboard</Link> : null}
-              <Link href={`/o/${slug}`} className={link}>Buildings</Link>
-              <Link href={`/o/${slug}/residents`} className={link}>Residents</Link>
-              {canFees ? <Link href={`/o/${slug}/fees`} className={link}>Fees</Link> : null}
-              {canStaff ? <Link href={`/o/${slug}/staff`} className={link}>Staff</Link> : null}
-              {canExpenses || canReports ? <Link href={`/o/${slug}/expenses`} className={link}>Expenses</Link> : null}
-              {canReports ? <Link href={`/o/${slug}/reports`} className={link}>Reports</Link> : null}
-              {canTeam ? <Link href={`/o/${slug}/team`} className={link}>Team</Link> : null}
-              {canSettings ? <Link href={`/o/${slug}/settings`} className={link}>Settings</Link> : null}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3 text-sm text-zinc-500">
-            <span>{user.fullName}</span>
-            <form action={logout}><button className="underline">Sign out</button></form>
-          </div>
-        </div>
-      </header>
-      {org.status !== "active" ? (
-        <p className="bg-red-50 px-4 py-2 text-center text-sm text-red-700">This organization is suspended.</p>
-      ) : null}
-      <main className="mx-auto max-w-5xl px-4 py-8 print:max-w-none print:p-0">{children}</main>
-    </div>
+    <AppShell
+      orgName={org.name}
+      userName={user.fullName}
+      roleLabel={user.isPlatformAdmin ? "Platform admin" : role}
+      items={items}
+      signOut={logout}
+      banner={org.status !== "active" ? <p className="bg-red-50 px-4 py-2 text-center text-sm text-red-700 print:hidden">This organization is suspended.</p> : null}
+    >
+      {children}
+    </AppShell>
   );
 }

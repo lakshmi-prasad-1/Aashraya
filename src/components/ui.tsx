@@ -4,16 +4,14 @@ import { createContext, startTransition, useActionState, useContext, useEffect, 
 import type { FormEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/app/login/actions";
+import { Icon } from "./icons";
 
 export function Field({ label, hint, ...props }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-zinc-700">{label}</span>
-      <input
-        {...props}
-        className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
-      />
-      {hint ? <span className="mt-1 block text-xs text-zinc-500">{hint}</span> : null}
+      <span className="mb-1.5 block font-medium text-zinc-700">{label}</span>
+      <input {...props} className="w-full border bg-white px-3 py-2.5 text-base shadow-sm placeholder:text-zinc-400 disabled:bg-zinc-50 sm:text-sm" />
+      {hint ? <span className="mt-1.5 block text-xs text-zinc-500">{hint}</span> : null}
     </label>
   );
 }
@@ -21,8 +19,8 @@ export function Field({ label, hint, ...props }: { label: string; hint?: string 
 export function Select({ label, children, ...props }: { label?: string; children: ReactNode } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <label className="block text-sm">
-      {label ? <span className="mb-1 block font-medium text-zinc-700">{label}</span> : null}
-      <select {...props} className="w-full rounded-md border border-zinc-300 bg-white px-2 py-2 text-base">
+      {label ? <span className="mb-1.5 block font-medium text-zinc-700">{label}</span> : null}
+      <select {...props} className="w-full border bg-white px-2.5 py-2.5 text-base shadow-sm sm:text-sm">
         {children}
       </select>
     </label>
@@ -99,7 +97,7 @@ export function SubmitButton({ children, pendingText = "Please wait…" }: { chi
     <button
       type="submit"
       disabled={pending}
-      className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-60"
+      className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
     >
       {pending ? pendingText : children}
     </button>
@@ -116,8 +114,8 @@ export function SmallButton({ children, confirm, danger }: { children: ReactNode
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
-      className={`rounded border px-2 py-1 text-xs disabled:opacity-60 ${
-        danger ? "border-red-300 text-red-700 hover:bg-red-50" : "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+      className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+        danger ? "border-red-200 bg-white text-red-700 hover:bg-red-50" : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
       }`}
     >
       {pending ? "…" : children}
@@ -127,7 +125,7 @@ export function SmallButton({ children, confirm, danger }: { children: ReactNode
 
 export function FormMessage({ state }: { state: { error?: string; success?: string } | undefined }) {
   if (!state) return null;
-  if (state.error) return <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>;
-  if (state.success) return <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{state.success}</p>;
+  if (state.error) return <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" /><span>{state.error}</span></p>;
+  if (state.success) return <p role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800"><Icon name="checkCircle" className="mt-0.5 h-4 w-4 shrink-0" /><span>{state.success}</span></p>;
   return null;
 }

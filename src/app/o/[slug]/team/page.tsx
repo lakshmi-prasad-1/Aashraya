@@ -40,7 +40,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Team</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Team</h1>
       <p className="mt-1 text-sm text-zinc-600">
         Owners see every building. Managers and staff only see the buildings you tick for them. One manager can look after several buildings.
       </p>
@@ -52,7 +52,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
           const mine = access.filter((a) => a.member_id === m.id).map((a) => a.building_id);
           const isSelf = m.profile_id === user.id;
           return (
-            <li key={m.id} className="rounded-lg border border-zinc-200 bg-white p-4">
+            <li key={m.id} className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <b>{p?.full_name}</b> <span className="text-sm text-zinc-500">({p?.login_id})</span>
@@ -78,7 +78,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
                 <ActionForm action={resetTeamPassword} hidden={{ slug, memberId: m.id }} className="flex flex-wrap items-end gap-2">
                   <input
                     name="password" type="text" autoComplete="off" placeholder="New temporary password"
-                    className="w-52 rounded-md border border-zinc-300 px-2 py-1 text-sm"
+                    className="w-52 rounded-lg border border-zinc-300 px-2 py-1 text-sm"
                   />
                   <SmallButton confirm="Reset this person's password?">Reset password</SmallButton>
                 </ActionForm>
@@ -95,7 +95,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
         })}
       </ul>
 
-      <section className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="mt-8 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
         <h2 className="mb-3 font-medium">Add a team member</h2>
         <ActionForm action={addTeamMember} hidden={{ slug }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">

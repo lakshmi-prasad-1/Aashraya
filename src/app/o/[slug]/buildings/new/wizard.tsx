@@ -132,8 +132,8 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="layout" value={JSON.stringify(layout)} />
 
-      <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">1. Building details</h2>
+      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">1. Building details</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2"><Field label="Building name" name="name" required maxLength={LIMITS.label} /></div>
           <Field label="Short code (optional)" name="code" maxLength={20} />
@@ -141,8 +141,8 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
         <Field label="Address / location (optional)" name="address" />
       </section>
 
-      <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">2. Quick start (optional)</h2>
+      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">2. Quick start (optional)</h2>
         <p className="text-sm text-zinc-600">
           Enter rough numbers to generate a starting grid. Nothing here is fixed. You can change any floor, room or bed below.
         </p>
@@ -156,7 +156,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
               <option value="numbers">1, 2, 3…</option>
             </Select>
           </div>
-          <button type="button" onClick={generate} className="rounded-md border border-zinc-900 px-4 py-2 text-sm font-medium hover:bg-zinc-100">
+          <button type="button" onClick={generate} className="rounded-lg border border-zinc-900 px-4 py-2 text-sm font-medium hover:bg-zinc-100">
             Generate layout
           </button>
         </div>
@@ -164,8 +164,8 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="font-medium">3. Review and adjust</h2>
-          <button type="button" onClick={addFloor} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">
+          <h2 className="text-base font-semibold">3. Review and adjust</h2>
+          <button type="button" onClick={addFloor} className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">
             + Add floor
           </button>
         </div>
@@ -177,7 +177,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
         ) : null}
 
         {floors.map((f, fi) => (
-          <div key={f.key} className="rounded-lg border border-zinc-200 bg-white p-4">
+          <div key={f.key} className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <input
                 aria-label="Floor name"
@@ -272,7 +272,7 @@ function NumberBox({ label, value, onChange }: { label: string; value: number; o
         min={0}
         value={value}
         onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
-        className="w-28 rounded-md border border-zinc-300 bg-white px-3 py-2 text-base"
+        className="w-28 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base"
       />
     </label>
   );

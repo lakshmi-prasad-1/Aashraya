@@ -19,7 +19,7 @@ export default async function NewBuildingPage({ params }: { params: Promise<{ sl
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Add a building</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Add a building</h1>
       <p className="mb-6 mt-1 text-sm text-zinc-600">
         Sketch the rough layout now: floors, rooms and beds. Every floor and room can be different, and you can rename, add or remove anything afterwards.
       </p>

@@ -103,7 +103,7 @@ export function FileField({
         required={required}
         accept="image/jpeg,image/png,image/webp,application/pdf"
         onChange={onChange}
-        className="block w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-zinc-700 hover:file:bg-zinc-200"
+        className="block w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-zinc-700 hover:file:bg-zinc-200"
       />
       {error ? <span className="mt-1 block text-xs text-red-700">{error}</span> : null}
       {!error && status ? <span className="mt-1 block text-xs text-green-700">{status}</span> : null}

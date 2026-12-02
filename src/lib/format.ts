@@ -1,7 +1,9 @@
 /** Money values come back from Postgres numeric as strings or numbers; format them for display (Indian grouping). */
 export function formatMoney(value: number | string | null | undefined, currency = "INR"): string {
   const n = Number(value ?? 0);
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
+  // Whole amounts read better without ".00" (Rs 5,000); amounts with paise keep both digits (Rs 5,000.50).
+  const digits = Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(n);
 }
 
 export function formatDate(value: string | null | undefined): string {

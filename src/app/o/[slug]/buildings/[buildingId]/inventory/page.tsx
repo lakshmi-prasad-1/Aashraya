@@ -67,13 +67,13 @@ export default async function InventoryPage({ params }: { params: Promise<{ slug
   return (
     <>
       <Link href={`/o/${slug}/buildings/${buildingId}`} className="text-sm text-blue-700 hover:underline">← {building.name}</Link>
-      <h1 className="mt-2 text-2xl font-semibold">Inventory: {building.name}</h1>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Inventory: {building.name}</h1>
       <p className="mt-1 text-sm text-zinc-600">
         {(items.data ?? []).length} item lines · {totalQty} units · <b className={needsAttention ? "text-amber-700" : ""}>{needsAttention}</b> need attention
       </p>
 
       {canManage ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <h2 className="mb-3 font-medium">Add an item</h2>
           <ActionForm action={addInventoryItem} hidden={{ slug, buildingId }} className="space-y-3">
             <div className="grid gap-3 md:grid-cols-3">
@@ -118,8 +118,8 @@ export default async function InventoryPage({ params }: { params: Promise<{ slug
           <p className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-500">No inventory recorded yet.</p>
         ) : null}
         {[...groups.entries()].map(([location, list]) => (
-          <section key={location} className="rounded-lg border border-zinc-200 bg-white p-4">
-            <h2 className="mb-2 font-medium">{location}</h2>
+          <section key={location} className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+            <h2 className="mb-2 text-base font-semibold">{location}</h2>
             <ul className="divide-y divide-zinc-100">
               {list.map((it) => {
                 const history = eventsByItem.get(it.id) ?? [];

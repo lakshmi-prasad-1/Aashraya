@@ -87,7 +87,7 @@ try {
   check("L0 reset password works", true);
 
   // Sign in as the owner using the newly reset password; should redirect to /change-password
-  await page.getByRole("link", { name: "← All organizations" }).click();
+  await page.getByRole("link", { name: "All organizations" }).click();
   await page.waitForURL("**/l0");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");

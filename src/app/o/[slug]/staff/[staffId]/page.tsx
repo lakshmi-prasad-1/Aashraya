@@ -50,7 +50,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-2xl font-semibold tracking-tight">
             {member.full_name}
             {member.status === "left" ? <span className="ml-2 rounded bg-zinc-200 px-2 py-0.5 text-sm font-normal">Left</span> : null}
           </h1>
@@ -74,8 +74,8 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
       </div>
 
       {/* ---------------- Salary payments ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Salary payments</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Salary payments</h2>
         {canManage ? (
           <ActionForm action={paySalary} hidden={hidden} className="mt-3 space-y-3 rounded border border-zinc-200 p-3">
             <p className="text-sm font-medium">Pay salary for a month</p>
@@ -147,8 +147,8 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
 
       {/* ---------------- Advances & Pay rates ---------------- */}
       <div className="mt-6 grid gap-6 md:grid-cols-2">
-        <section className="rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Advances</h2>
+        <section className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Advances</h2>
           <p className="mt-1 text-sm text-zinc-600">Current balance: <b>{formatMoney(advanceBalance, org.currency)}</b></p>
           {advances.length > 0 ? (
             <ul className="mt-3 divide-y divide-zinc-100 text-sm">
@@ -187,8 +187,8 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
           ) : null}
         </section>
 
-        <section className="rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Pay rate history</h2>
+        <section className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Pay rate history</h2>
           <p className="mt-1 text-xs text-zinc-500">Adding a raise never rewrites past salary payments.</p>
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
             {rates.map((r) => (
@@ -216,7 +216,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
 
       {/* ---------------- Edit profile ---------------- */}
       {canManage ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <details>
             <summary className="cursor-pointer font-medium">Edit staff profile &amp; buildings</summary>
             <ActionForm action={updateStaffProfile} hidden={hidden} className="mt-3 space-y-3">

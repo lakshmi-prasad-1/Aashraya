@@ -3,6 +3,7 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, todayIn } from "@/lib/format";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
+import { PageHeader, StatCard } from "@/components/kit";
 import { archiveFeePlan, createFeePlan } from "@/features/fees/actions";
 import { redirect } from "next/navigation";
 import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
@@ -53,33 +54,31 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
   const ranked = [...perResident.entries()].filter(([, v]) => v.overdue > 0).sort((a, b) => b[1].overdue - a[1].overdue).slice(0, 50);
   const buildingName = new Map((buildingsRes.data ?? []).map((b) => [b.id, b.name]));
 
-  const card = (label: string, value: string, tone = "") => (
-    <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3">
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className={`text-xl font-semibold ${tone}`}>{value}</div>
-    </div>
-  );
-
   return (
     <>
-      <h1 className="text-2xl font-semibold">Fees</h1>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {card("Collected this month", formatMoney(collected, cur), "text-green-700")}
-        {card("Total outstanding", formatMoney(totalOutstanding, cur))}
-        {card("Overdue", formatMoney(overdueTotal, cur), overdueTotal > 0 ? "text-red-700" : "")}
-        {card("Advance credit held", formatMoney(credit, cur))}
+      <PageHeader title="Fees" subtitle="What is owed, who to follow up with, and the fee plans you can assign." />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon="rupee" label="Collected this month" value={formatMoney(collected, cur)} tone="good" />
+        <StatCard icon="receipt" label="Total outstanding" value={formatMoney(totalOutstanding, cur)} />
+        <StatCard icon="alert" label="Overdue" value={formatMoney(overdueTotal, cur)} tone={overdueTotal > 0 ? "bad" : "default"} />
+        <StatCard icon="wallet" label="Advance credit held" value={formatMoney(credit, cur)} />
       </div>
-      <p className="mt-1 text-xs text-zinc-500">Deposits are tracked separately and are never counted as fee income.</p>
+      <p className="mt-2 text-xs text-zinc-500">Deposits are tracked separately and are never counted as fee income.</p>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Overdue by age</h2>
-        <div className="mt-2 flex flex-wrap gap-6 text-sm">
-          {Object.entries(buckets).map(([k, v]) => <div key={k}><span className="text-zinc-500">{k}:</span> <b>{formatMoney(v, cur)}</b></div>)}
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
+        <h2 className="text-base font-semibold">Overdue by age</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {Object.entries(buckets).map(([k, v], i) => (
+            <div key={k} className="rounded-lg bg-zinc-50 px-4 py-3">
+              <div className="flex items-center gap-2 text-xs text-zinc-500"><span className={`h-2.5 w-2.5 rounded-sm ${["bg-amber-400", "bg-orange-500", "bg-red-600"][i]}`} />{k}</div>
+              <div className="mt-1 text-lg font-semibold">{formatMoney(v, cur)}</div>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="mb-2 font-medium">Who to follow up with</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="mb-2 text-base font-semibold">Who to follow up with</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
@@ -112,8 +111,8 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
         </div>
       </section>
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Fee plans</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Fee plans</h2>
         <p className="mb-2 text-sm text-zinc-600">Templates you assign to residents. Changing a plan later never changes fees already assigned.</p>
         <ul className="divide-y divide-zinc-100">
           {(plansRes.data ?? []).length === 0 ? <li className="py-2 text-sm text-zinc-400">No plans yet. You can also assign one-off custom fees directly on a resident.</li> : null}

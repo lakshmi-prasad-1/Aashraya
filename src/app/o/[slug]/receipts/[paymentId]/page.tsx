@@ -26,7 +26,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
     <div className="mx-auto max-w-xl">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <Link href={`/o/${slug}/residents/${payment.resident_id}`} className="text-sm text-blue-700 hover:underline">← Back to resident</Link>
-        <div className="flex items-center gap-3"><a href={`/o/${slug}/receipts/${paymentId}/pdf`} className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">Download PDF</a><PrintButton /></div>
+        <div className="flex items-center gap-3"><a href={`/o/${slug}/receipts/${paymentId}/pdf`} className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">Download PDF</a><PrintButton /></div>
       </div>
 
       <article className="rounded-lg border border-zinc-300 bg-white p-8 print:border-0 print:p-0">

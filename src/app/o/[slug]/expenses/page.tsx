@@ -104,26 +104,26 @@ export default async function ExpensesPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Expenses</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Expenses</h1>
           <p className="text-sm text-zinc-500">Bills, recurring costs, and automatic payroll totals for {month}.</p>
         </div>
         <form className="flex flex-wrap items-center gap-2 text-sm">
-          <input name="month" type="month" defaultValue={month} aria-label="Month" className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5" />
-          <select name="building" defaultValue={buildingFilter} aria-label="Building" className="rounded-md border border-zinc-300 bg-white px-2.5 py-1.5">
+          <input name="month" type="month" defaultValue={month} aria-label="Month" className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5" />
+          <select name="building" defaultValue={buildingFilter} aria-label="Building" className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5">
             <option value="">All buildings + org-wide</option>
             <option value="org">Organization-wide only</option>
             {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
-          <button className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 hover:bg-zinc-50">Filter</button>
+          <button className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 hover:bg-zinc-50">Filter</button>
         </form>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <div className="text-xs uppercase text-zinc-500">Direct expenses ({month})</div>
           <div className="mt-1 text-xl font-semibold">{formatMoney(directTotal, org.currency)}</div>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <div className="text-xs uppercase text-zinc-500">Staff salaries &amp; advances ({month})</div>
           <div className="mt-1 text-xl font-semibold">
             {buildingFilter ? "All-org only" : formatMoney(salariesTotal + advancesTotal, org.currency)}
@@ -133,14 +133,14 @@ export default async function ExpensesPage({
             {canStaff ? <Link href={`/o/${slug}/staff`} className="text-blue-700 underline">Staff payroll</Link> : "Staff payroll"}
           </p>
         </div>
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <div className="text-xs uppercase text-zinc-500">Total spent ({month})</div>
           <div className="mt-1 text-xl font-semibold">{formatMoney(combinedTotal, org.currency)}</div>
         </div>
       </div>
 
       {canManage ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <h2 className="mb-3 font-medium">Record an expense</h2>
           <ActionForm action={recordExpense} hidden={{ slug, orgId: org.id }} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-4">
@@ -171,8 +171,8 @@ export default async function ExpensesPage({
         </section>
       ) : null}
 
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Expense entries ({month})</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Expense entries ({month})</h2>
         <p className="mt-0.5 text-xs text-zinc-500">Expenses cannot be edited after entry. Void a mistake with a reason and enter the correct one.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -237,10 +237,10 @@ export default async function ExpensesPage({
       </section>
 
       {/* ---------------- Recurring expenses ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-medium">Recurring expenses</h2>
+            <h2 className="text-base font-semibold">Recurring expenses</h2>
             <p className="text-xs text-zinc-500">Monthly fixed bills (rent, internet, cleaning contracts) ready to generate each month.</p>
           </div>
           {canManage && recurring.some((r) => r.active) ? (
@@ -301,7 +301,7 @@ export default async function ExpensesPage({
       </section>
 
       {/* ---------------- Categories ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
         <details>
           <summary className="cursor-pointer font-medium">Expense categories ({categories.length})</summary>
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">

@@ -42,7 +42,7 @@ try {
 
   let buildingUrl = "";
   await step("wizard: generate 2 floors x 3 rooms x 2 beds, edit one room, create building", async () => {
-    await page.getByRole("link", { name: "+ Add building" }).first().click();
+    await page.getByRole("link", { name: "Add building" }).first().first().click();
     await page.getByLabel("Building name").fill("E2E Block");
     await page.getByLabel("Floors", { exact: true }).fill("2");
     await page.getByLabel("Rooms per floor").fill("3");
@@ -148,7 +148,7 @@ try {
 
   await step("balance after payment is 9,500 owed (12,000 - 2,500)", async () => {
     await page.goto(residentUrl);
-    await page.getByText("₹9,500.00").first().waitFor();
+    await page.getByText("₹9,500").first().waitFor();
   });
 
   await step("a second payment gets receipt R-000002 (a fresh key, not mistaken for a retry)", async () => {
@@ -161,7 +161,7 @@ try {
     await page.waitForTimeout(1500);
     await page.reload();
     await page.getByText("R-000003").first().waitFor();
-    await page.getByText("₹8,500.00").first().waitFor();
+    await page.getByText("₹8,500").first().waitFor();
   });
 
   await step("check-out form refuses a date on/before the check-in date (browser-level min)", async () => {
@@ -189,7 +189,7 @@ try {
   await step("fees overview and residents list render with data", async () => {
     await page.goto(`${APP}/o/${slug}/fees`);
     await page.getByText("Collected this month").waitFor();
-    await page.getByText("₹3,500.00").first().waitFor();
+    await page.getByText("₹3,500").first().waitFor();
     await page.goto(`${APP}/o/${slug}/residents?status=all`);
     await page.getByText("E2E Student").waitFor();
   });

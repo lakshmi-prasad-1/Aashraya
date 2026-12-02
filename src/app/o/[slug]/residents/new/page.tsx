@@ -24,13 +24,13 @@ export default async function NewResidentPage({ params }: { params: Promise<{ sl
   return (
     <>
       <Link href={`/o/${slug}/residents`} className="text-sm text-blue-700 hover:underline">← Residents</Link>
-      <h1 className="mb-6 mt-2 text-2xl font-semibold">Add a resident</h1>
+      <h1 className="mb-6 mt-2 text-2xl font-semibold tracking-tight">Add a resident</h1>
       {(buildings.data ?? []).length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-600">
           You need a building first. <Link className="text-blue-700 underline" href={`/o/${slug}/buildings/new`}>Create one</Link>.
         </p>
       ) : (
-        <div className="rounded-lg border border-zinc-200 bg-white p-4">
+        <div className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <NewResidentForm
             slug={slug}
             buildings={buildings.data ?? []}

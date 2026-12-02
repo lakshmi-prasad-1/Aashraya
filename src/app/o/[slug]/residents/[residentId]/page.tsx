@@ -1,3 +1,5 @@
+import { Badge } from "@/components/kit";
+import { Icon } from "@/components/icons";
 import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -101,37 +103,43 @@ export default async function ResidentPage({
 
   return (
     <>
-      <Link href={`/o/${slug}/residents`} className="text-sm text-blue-700 hover:underline">← Residents</Link>
-      {notice ? <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">{notice}</p> : null}
+      <Link href={`/o/${slug}/residents`} className="mb-3 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-blue-700"><Icon name="arrowLeft" className="h-4 w-4" />Residents</Link>
+      {notice ? <p className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p> : null}
 
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            {resident.full_name} <span className="text-base font-normal text-zinc-500">{resident.code}</span>
-            {!active ? <span className="ml-2 rounded bg-zinc-200 px-2 py-0.5 text-sm">Left {formatDate(resident.left_on)}</span> : null}
-          </h1>
-          <p className="text-sm text-zinc-600">
-            {building.data?.name} · {type?.name} · {resident.phone ?? "no phone"} · joined {formatDate(resident.join_date)}
-          </p>
-          {canFeesView && active && outstanding > 0 ? (() => {
-            const link = whatsappLink(resident.phone, reminderMessage({ residentName: resident.full_name, orgName: org.name, buildingName: building.data?.name, amountText: formatMoney(outstanding, cur), oldestDueText: openDues[0] ? formatDate(openDues[0].due_date) : null }));
-            return link
-              ? <a href={link} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-green-700 underline">Send payment reminder on WhatsApp</a>
-              : <p className="mt-1 text-xs text-zinc-400">Add a valid mobile number to send a WhatsApp reminder.</p>;
-          })() : null}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-50 text-lg font-semibold text-blue-700">
+            {resident.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((x: string) => x[0]!.toUpperCase()).join("")}
+          </span>
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold tracking-tight">
+              {resident.full_name}
+              <span className="text-sm font-normal text-zinc-400">{resident.code}</span>
+              {!active ? <Badge>Left {formatDate(resident.left_on)}</Badge> : <Badge tone="good">Staying</Badge>}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-600">
+              {building.data?.name} · {type?.name} · {resident.phone ?? "no phone"} · joined {formatDate(resident.join_date)}
+            </p>
+            {canFeesView && active && outstanding > 0 ? (() => {
+              const link = whatsappLink(resident.phone, reminderMessage({ residentName: resident.full_name, orgName: org.name, buildingName: building.data?.name, amountText: formatMoney(outstanding, cur), oldestDueText: openDues[0] ? formatDate(openDues[0].due_date) : null }));
+              return link
+                ? <a href={link} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"><Icon name="phone" className="h-4 w-4" />Send payment reminder on WhatsApp</a>
+                : <p className="mt-2 text-xs text-zinc-400">Add a valid mobile number to send a WhatsApp reminder.</p>;
+            })() : null}
+          </div>
         </div>
         {canFeesView ? (
-          <div className="flex gap-3 text-sm">
-            <div className="rounded-lg border border-zinc-200 bg-white px-4 py-2"><div className="text-xs text-zinc-500">Owes</div><div className={`text-lg font-semibold ${outstanding > 0 ? "text-red-700" : ""}`}>{formatMoney(outstanding, cur)}</div></div>
-            <div className="rounded-lg border border-zinc-200 bg-white px-4 py-2"><div className="text-xs text-zinc-500">Advance credit</div><div className="text-lg font-semibold">{formatMoney(balance.credit, cur)}</div></div>
-            <div className="rounded-lg border border-zinc-200 bg-white px-4 py-2"><div className="text-xs text-zinc-500">Deposit held</div><div className="text-lg font-semibold">{formatMoney(balance.deposit_balance, cur)}</div></div>
+          <div className="grid w-full grid-cols-3 gap-3 text-sm sm:w-auto">
+            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-card"><div className="text-xs text-zinc-500">Owes</div><div className={`text-lg font-semibold ${outstanding > 0 ? "text-red-700" : ""}`}>{formatMoney(outstanding, cur)}</div></div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-card"><div className="text-xs text-zinc-500">Advance</div><div className="text-lg font-semibold">{formatMoney(balance.credit, cur)}</div></div>
+            <div className="rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-card"><div className="text-xs text-zinc-500">Deposit</div><div className="text-lg font-semibold">{formatMoney(balance.deposit_balance, cur)}</div></div>
           </div>
         ) : null}
       </div>
 
       {/* ---------------- Stay ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">Bed and stay</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">Bed and stay</h2>
         {!type?.includes_stay ? (
           <p className="mt-1 text-sm text-zinc-500">This resident type has no accommodation ({type?.name}).</p>
         ) : currentBed ? (
@@ -175,8 +183,8 @@ export default async function ResidentPage({
 
       {/* ---------------- Fees ---------------- */}
       {canFeesView ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Fees and dues</h2>
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Fees and dues</h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
@@ -247,8 +255,8 @@ export default async function ResidentPage({
 
       {/* ---------------- Payments ---------------- */}
       {canFeesView ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Payments</h2>
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Payments</h2>
           {canPay ? (
             <div className="mt-3 rounded border border-zinc-200 p-3">
               <RecordPaymentForm slug={slug} residentId={residentId} openDues={openDues} today={today} currency={cur} credit={Number(balance.credit)} />
@@ -295,8 +303,8 @@ export default async function ResidentPage({
 
       {/* ---------------- Deposit ---------------- */}
       {canFeesView ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Security deposit <span className="text-sm font-normal text-zinc-500">(kept separate from fees)</span></h2>
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Security deposit <span className="text-sm font-normal text-zinc-500">(kept separate from fees)</span></h2>
           <p className="mt-1 text-sm">Held now: <b>{formatMoney(balance.deposit_balance, cur)}</b></p>
           {deposits.length > 0 ? (
             <ul className="mt-2 text-sm">
@@ -323,8 +331,8 @@ export default async function ResidentPage({
       ) : null}
 
       {/* ---------------- ID documents ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium">ID documents</h2>
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <h2 className="text-base font-semibold">ID documents</h2>
         {docs.length === 0 ? (
           <p className="mt-1 text-sm text-zinc-500">No ID documents uploaded yet.</p>
         ) : (
@@ -365,8 +373,8 @@ export default async function ResidentPage({
 
       {/* ---------------- Check-out ---------------- */}
       {canManage && active ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Check out</h2>
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Check out</h2>
           <p className="mt-1 text-sm text-zinc-600">
             Ends the stay and the fee plans, and cancels dues for periods that haven&apos;t started. {canFeesView && outstanding > 0 ? <b className="text-red-700">This resident still owes {formatMoney(outstanding, cur)}.</b> : null}
             {canFeesView && Number(balance.deposit_balance) > 0 ? ` Deposit of ${formatMoney(balance.deposit_balance, cur)} is still held. Refund or deduct it above.` : ""}
@@ -391,8 +399,8 @@ export default async function ResidentPage({
       ) : null}
 
       {!active && canManage ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Returning resident?</h2>
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Returning resident?</h2>
           <ActionForm action={reactivateResident} hidden={hidden} className="mt-2">
             <SmallButton confirm="Make this resident active again? Their history stays.">Make active again</SmallButton>
           </ActionForm>
@@ -400,7 +408,7 @@ export default async function ResidentPage({
       ) : null}
 
       {/* ---------------- Details ---------------- */}
-      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
         <details>
           <summary className="cursor-pointer font-medium">{canManage ? "Edit details" : "Details"}</summary>
           {canManage ? (

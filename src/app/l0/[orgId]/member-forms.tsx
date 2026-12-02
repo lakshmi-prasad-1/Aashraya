@@ -30,7 +30,7 @@ export function ResetPasswordForm({ profileId }: { profileId: string }) {
         type="text"
         autoComplete="off"
         placeholder="New temporary password"
-        className="w-56 rounded-md border border-zinc-300 px-2 py-1"
+        className="w-56 rounded-lg border border-zinc-300 px-2 py-1"
       />
       <SubmitButton pendingText="Resetting…">Reset password</SubmitButton>
     </ActionForm>

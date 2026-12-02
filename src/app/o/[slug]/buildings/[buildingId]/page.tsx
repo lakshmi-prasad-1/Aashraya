@@ -52,7 +52,7 @@ export default async function BuildingPage({ params }: { params: Promise<{ slug:
       <Link href={`/o/${slug}`} className="text-sm text-blue-700 hover:underline">← All buildings</Link>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{building.name} {building.code ? <span className="text-base text-zinc-500">({building.code})</span> : null}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{building.name} {building.code ? <span className="text-base text-zinc-500">({building.code})</span> : null}</h1>
           {building.address ? <p className="text-sm text-zinc-500">{building.address}</p> : null}
           <p className="mt-1 text-sm text-zinc-700">
             <b>{floors.length}</b> floors · <b>{rooms.length}</b> rooms · <b>{beds.length}</b> beds ({usableBeds} usable)
@@ -62,7 +62,7 @@ export default async function BuildingPage({ params }: { params: Promise<{ slug:
           </Link>
         </div>
         {canManage ? (
-          <details className="rounded-lg border border-zinc-200 bg-white p-3 text-sm">
+          <details className="rounded-xl border border-zinc-200 bg-white shadow-card p-3 text-sm">
             <summary className="cursor-pointer font-medium">Edit building</summary>
             <ActionForm action={updateBuilding} hidden={{ slug, buildingId }} className="mt-3 w-72 space-y-3">
               <Field label="Name" name="name" defaultValue={building.name} required />
@@ -88,7 +88,7 @@ export default async function BuildingPage({ params }: { params: Promise<{ slug:
           const floorAreas = areas.filter((a) => a.floor_id === floor.id);
           const floorBeds = floorRooms.reduce((n, r) => n + beds.filter((b) => b.room_id === r.id).length, 0);
           return (
-            <section key={floor.id} className="rounded-lg border border-zinc-200 bg-white p-4">
+            <section key={floor.id} className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-lg font-medium">{floor.label}</h2>
                 <span className="text-sm text-zinc-500">{floorRooms.length} rooms · {floorBeds} beds</span>
@@ -224,8 +224,8 @@ export default async function BuildingPage({ params }: { params: Promise<{ slug:
           );
         })}
 
-        <section className="rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-medium">Building-wide areas</h2>
+        <section className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <h2 className="text-base font-semibold">Building-wide areas</h2>
           <div className="mt-2 flex flex-wrap gap-2 text-sm">
             {areas.filter((a) => a.floor_id === null).length === 0 ? <span className="text-zinc-400">None yet (kitchen, dining hall, parking …)</span> : null}
             {areas.filter((a) => a.floor_id === null).map((a) => (
@@ -252,8 +252,8 @@ export default async function BuildingPage({ params }: { params: Promise<{ slug:
         </section>
 
         {canManage ? (
-          <section className="rounded-lg border border-zinc-200 bg-white p-4">
-            <h2 className="mb-2 font-medium">Add a floor</h2>
+          <section className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+            <h2 className="mb-2 text-base font-semibold">Add a floor</h2>
             <ActionForm action={addFloor} hidden={{ ...hidden, buildingId }} className="flex flex-wrap items-end gap-2">
               <Field label="Floor name" name="label" required placeholder="e.g. Terrace, Basement, Block B 1st floor" />
               <SubmitButton>Add floor</SubmitButton>

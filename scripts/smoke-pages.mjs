@@ -84,10 +84,10 @@ try {
     check(`owner: ${label} renders`, r.status === 200 && r.text.includes(needle) && !/Application error|digest/i.test(r.text.slice(0, 20000)), `${r.status}${r.status !== 200 ? " " + (r.location ?? "") : ""}${r.status === 200 && !r.text.includes(needle) ? ` (missing "${needle}")` : ""}`);
   }
   const rec = await get(`/o/${slug}/receipts/${payId}`, owner_c);
-  check("receipt shows amount, resident and reference", /1,500\.00/.test(rec.text) && rec.text.includes("Smoke Resident") && rec.text.includes("UPI123"));
+  check("receipt shows amount, resident and reference", /1,500(\.00)?/.test(rec.text) && rec.text.includes("Smoke Resident") && rec.text.includes("UPI123"));
   const rp = await get(`/o/${slug}/residents/${res.id}`, owner_c);
-  check("resident page shows correct balance math (8000 due - 1500 paid = 6,500 owed)", /6,500\.00/.test(rp.text), "");
-  check("resident page shows deposit held (5,000)", /5,000\.00/.test(rp.text));
+  check("resident page shows correct balance math (8000 due - 1500 paid = 6,500 owed)", /6,500(\.00)?/.test(rp.text), "");
+  check("resident page shows deposit held (5,000)", /5,000(\.00)?/.test(rp.text));
   check("custom field value is shown in the edit form", rp.text.includes("Acme"));
 
   // manager (building-scoped, no members.manage / org.manage)

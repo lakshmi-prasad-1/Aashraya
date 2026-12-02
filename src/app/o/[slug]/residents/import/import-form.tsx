@@ -36,7 +36,7 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
 
   return (
     <PendingProvider pending={pending}>
-      <form ref={formRef} onSubmit={onSubmit} className="mt-6 space-y-4 rounded-lg border border-zinc-200 bg-white p-4">
+      <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="batchKey" value={batchKey} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -52,7 +52,7 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
           <input
             type="file" name="file" accept=".csv,text/csv" required
             onChange={() => { setMode(null); setBatchKey(crypto.randomUUID()); }}
-            className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-zinc-300 file:bg-white file:px-3 file:py-1.5"
+            className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-white file:px-3 file:py-1.5"
           />
           <span className="mt-1 block text-xs text-zinc-500">Up to 500 residents and 1 MB. In Excel use Save As → CSV (Comma delimited).</span>
         </label>
@@ -60,13 +60,13 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit" disabled={pending} onClick={() => { intent.current = "preview"; }}
-            className="rounded-md border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-60"
+            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-60"
           >
             {pPending ? "Checking…" : "1. Check file"}
           </button>
           <button
             type="submit" disabled={pending || !canImport || !batchKey} onClick={() => { intent.current = "import"; }}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >
             {cPending ? "Importing…" : `2. Import ${preview && preview.validCount > 0 ? preview.validCount : ""} residents`}
           </button>
@@ -78,16 +78,16 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
           ) : null}
         </div>
 
-        {state?.error ? <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p> : null}
+        {state?.error ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p> : null}
         {state?.success ? (
-          <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">
+          <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
             {state.success} <Link href={`/o/${slug}/residents`} className="underline">View residents</Link>
           </p>
         ) : null}
 
         {preview && !imported ? (
           preview.fatal ? (
-            <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{preview.fatal}</p>
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{preview.fatal}</p>
           ) : (
             <div aria-label="Check result">
               <p className="text-sm">
@@ -99,7 +99,7 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
                 <p className="mt-1 text-xs text-zinc-500">Ignored columns: {preview.ignoredColumns.join(", ")}</p>
               ) : null}
               {problems.length > 0 ? (
-                <div className="mt-2 overflow-x-auto rounded-md border border-zinc-200">
+                <div className="mt-2 overflow-x-auto rounded-lg border border-zinc-200">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-zinc-50 text-xs uppercase text-zinc-500">
                       <tr><th className="px-3 py-2">Row</th><th className="px-3 py-2">Name</th><th className="px-3 py-2">What to fix</th></tr>

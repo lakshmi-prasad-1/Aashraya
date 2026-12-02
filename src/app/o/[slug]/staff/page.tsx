@@ -76,7 +76,7 @@ export default async function StaffPage({
     return (
       <Link
         href={href}
-        className={`rounded-md px-3 py-1.5 text-sm ${statusFilter === value ? "bg-zinc-900 text-white" : "bg-white text-zinc-700 border border-zinc-300"}`}
+        className={`rounded-lg px-3 py-1.5 text-sm ${statusFilter === value ? "bg-blue-600 text-white" : "bg-white text-zinc-700 border border-zinc-300"}`}
       >
         {label}
       </Link>
@@ -87,7 +87,7 @@ export default async function StaffPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Staff &amp; salaries</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Staff &amp; salaries</h1>
           <p className="text-sm text-zinc-500">Manage staff profiles, pay rates, advances, and monthly payroll.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -98,10 +98,10 @@ export default async function StaffPage({
       </div>
 
       {canManage ? (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-medium">Pay this month&apos;s salaries</h2>
+              <h2 className="text-base font-semibold">Pay this month&apos;s salaries</h2>
               <p className="text-xs text-zinc-500">Salaries paid here count automatically in Expenses without double entry.</p>
             </div>
             <form className="flex items-center gap-2 text-sm">
@@ -117,7 +117,7 @@ export default async function StaffPage({
         </section>
       ) : null}
 
-      <section className="mt-6 overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <section className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-card">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
             <tr>
@@ -167,7 +167,7 @@ export default async function StaffPage({
       </section>
 
       {canManage ? (
-        <section className="mt-8 rounded-lg border border-zinc-200 bg-white p-4">
+        <section className="mt-8 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
           <h2 className="mb-3 font-medium">Add staff member</h2>
           <ActionForm action={createStaff} hidden={{ slug, orgId: org.id }} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">
