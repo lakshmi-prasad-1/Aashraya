@@ -11,6 +11,7 @@ const SLUG = "demo-sunrise";
 const PASSWORD = "Demo@12345";
 const OWNER = "demo-owner";
 const MANAGER = "demo-manager";
+const RESIDENT_ID = "demo-resident";
 const reset = process.argv.includes("--reset");
 
 // deterministic "random" so the demo looks the same every time
@@ -28,7 +29,7 @@ const must = (label, r) => { if (r.error) throw new Error(`${label}: ${r.error.m
 
 async function removeDemo() {
   const { data: users } = await admin.auth.admin.listUsers({ perPage: 200 });
-  for (const u of users.users.filter((x) => [OWNER, MANAGER].some((l) => x.email === `${l}@login.invalid`))) await admin.auth.admin.deleteUser(u.id);
+  for (const u of users.users.filter((x) => [OWNER, MANAGER, RESIDENT_ID].some((l) => x.email === `${l}@login.invalid`))) await admin.auth.admin.deleteUser(u.id);
   await admin.from("organizations").delete().eq("slug", SLUG);
 }
 
@@ -143,4 +144,28 @@ for (const [name, title, sal, bl] of staff) {
   }
 }
 console.log("  staff, expenses");
-console.log(`\nDemo ready.\n  URL:      http://localhost:3000   (organization: Sunrise PG & Hostels)\n  Owner:    ${OWNER} / ${PASSWORD}\n  Manager:  ${MANAGER} / ${PASSWORD}   (only sees Sunrise Boys PG)`);
+
+// complaints at different stages, and one resident with a portal login
+const staffRows = must("staff rows", await c.from("staff").select("id, full_name").eq("organization_id", org));
+const fixer = staffRows.find((s) => s.full_name === "Ramesh Babu").id;
+const complaints = [
+  ["Tap leaking in Room 101", "plumbing", "high", "assign"], ["Wi-Fi is very slow in the evening", "internet", "normal", "progress"],
+  ["Bulb not working in corridor", "electrical", "low", "resolved"], ["Food quality needs improvement", "food", "normal", "open"], ["Geyser not heating", "plumbing", "urgent", "open"],
+];
+for (const [title, category, priority, stage] of complaints) {
+  const id = must("complaint", await c.rpc("create_complaint", { p_building: b1, p_title: title, p_description: "Reported by the warden", p_category: category, p_priority: priority, p_resident: null, p_room: null, p_area: null }));
+  if (stage !== "open") must("assign", await c.rpc("assign_complaint", { p_complaint: id, p_staff: fixer }));
+  if (stage === "progress" || stage === "resolved") must("progress", await c.rpc("set_complaint_status", { p_complaint: id, p_status: "in_progress", p_note: "Working on it" }));
+  if (stage === "resolved") { must("cost", await c.rpc("set_complaint_cost", { p_complaint: id, p_amount: 350, p_note: "New bulb and labour" })); must("resolve", await c.rpc("set_complaint_status", { p_complaint: id, p_status: "resolved", p_note: "Replaced" })); }
+}
+const portalRes = residents.find((r) => r.building === b1 && r.kind !== "food");
+const RESIDENT = "demo-resident";
+const resUserId = await makeUser(RESIDENT, "Rahul Sharma");
+must("resident login", await admin.from("profiles").update({ must_change_password: false }).eq("id", resUserId));
+must("resident link", await admin.from("resident_logins").insert({ profile_id: resUserId, organization_id: org, building_id: b1, resident_id: portalRes.id }));
+const cRes = await signIn(RESIDENT);
+must("resident complaint", await cRes.rpc("resident_raise_complaint", { p_title: "Fan makes a noise at night", p_description: "Started this week", p_category: "furniture" }));
+await admin.rpc("generate_overdue_notifications");
+console.log("  complaints, resident login, notifications");
+console.log(`\nDemo ready.\n  URL:      http://localhost:3000   (organization: Sunrise PG & Hostels)\n  Owner:    ${OWNER} / ${PASSWORD}\n  Manager:  ${MANAGER} / ${PASSWORD}   (only sees Sunrise Boys PG)
+  Resident: ${RESIDENT} / ${PASSWORD}   (the resident portal at /me)`);

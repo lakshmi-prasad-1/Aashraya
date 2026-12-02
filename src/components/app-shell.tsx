@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 
-export type NavItem = { href: string; label: string; icon: IconName; group: string; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: IconName; group: string; exact?: boolean; badge?: number };
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
@@ -65,6 +65,7 @@ export function AppShell({
                       <Link href={i.href} onClick={close} aria-current={active ? "page" : undefined}
                         className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active ? "bg-blue-600 text-white" : "text-zinc-300 hover:bg-zinc-800 hover:text-white"}`}>
                         <Icon name={i.icon} className="h-[18px] w-[18px]" />{i.label}
+                        {i.badge ? <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white" aria-label={`${i.badge} unread`}>{i.badge > 99 ? "99+" : i.badge}</span> : null}
                       </Link>
                     </li>
                   );

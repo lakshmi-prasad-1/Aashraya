@@ -47,6 +47,8 @@ for (const [tag, vp] of [["desktop", { width: 1366, height: 820 }], ["mobile", {
     ["settings", `/o/${SLUG}/settings`],
     ["import", `/o/${SLUG}/residents/import`],
     ["newbuilding", `/o/${SLUG}/buildings/new`],
+    ["complaints", `/o/${SLUG}/complaints`],
+    ["notifications", `/o/${SLUG}/notifications`],
   ];
   for (const [name, path] of shots) {
     if (!want(name)) continue;
@@ -66,6 +68,12 @@ for (const [tag, vp] of [["desktop", { width: 1366, height: 820 }], ["mobile", {
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${OUT}/resident-${tag}.png`, fullPage: true });
   }
+  if (want("complaint")) {
+    await page.goto(`${APP}/o/${SLUG}/complaints`);
+    await page.locator(`a[href*="/complaints/"]`).first().click();
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: `${OUT}/complaint-${tag}.png`, fullPage: true });
+  }
   if (tag === "mobile" && want("drawer")) {
     await page.goto(`${APP}/o/${SLUG}/dashboard`);
     await page.getByRole("button", { name: "Open menu" }).click();
@@ -73,6 +81,22 @@ for (const [tag, vp] of [["desktop", { width: 1366, height: 820 }], ["mobile", {
     await page.screenshot({ path: `${OUT}/drawer-mobile.png` });
   }
   await ctx.close();
+}
+
+// resident portal
+if (want("portal")) {
+  for (const [tag, vp] of [["desktop", { width: 1100, height: 820 }], ["mobile", { width: 390, height: 844 }]]) {
+    const ctx = await browser.newContext({ viewport: vp });
+    const p = await ctx.newPage();
+    await p.goto(`${APP}/login`);
+    await p.getByLabel("Login ID or phone number").fill("demo-resident");
+    await p.getByLabel("Password").fill("Demo@12345");
+    await p.getByRole("button", { name: "Sign in" }).click();
+    await p.waitForURL(/\/me/, { timeout: 60000 });
+    await p.waitForLoadState("networkidle");
+    await p.screenshot({ path: `${OUT}/portal-${tag}.png`, fullPage: true });
+    await ctx.close();
+  }
 }
 
 // L0 console

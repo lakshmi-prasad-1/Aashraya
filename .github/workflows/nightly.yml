@@ -1,0 +1,30 @@
+name: Nightly backup and keep-alive
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 India time
+  workflow_dispatch: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    # IMPORTANT: use a PRIVATE repository. Backups contain personal and financial data.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Back up database, logins and files
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/backup.mjs --out backup-out
+      - name: Verify the backup is intact
+        run: node scripts/restore.mjs "$(ls -d backup-out/*/ | tail -1)" --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pg-manager-backup
+          path: backup-out
+          retention-days: 14

@@ -26,6 +26,9 @@
     "verify:import": "node --env-file=.env.local scripts/verify-import.mjs",
     "seed:demo": "node --env-file=.env.local scripts/seed-demo.mjs",
     "verify:phase8": "node --env-file=.env.local scripts/verify-phase8.mjs",
+    "backup": "node --env-file=.env.local scripts/backup.mjs",
+    "restore": "node --env-file=.env.local scripts/restore.mjs",
+    "verify:phase8ui": "node --env-file=.env.local scripts/verify-phase8-ui.mjs",
     "verify:phase6": "node --env-file=.env.local scripts/verify-phase6.mjs"
   },
   "dependencies": {
@@ -36,6 +39,7 @@
     "date-fns": "^4.4.0",
     "next": "16.4.6",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.92.0",

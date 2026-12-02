@@ -6,11 +6,12 @@ import { AppShell, type NavItem } from "@/components/app-shell";
 export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, user, can } = await getOrgContext(slug);
-  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings] = await Promise.all([
-    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"),
+  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings, canComplaints] = await Promise.all([
+    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"), can("complaints.manage"),
   ]);
 
   const supabase = await createClient();
+  const { count: unread } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("organization_id", org.id).is("read_at", null);
   const { data: membership } = await supabase
     .from("org_members").select("roles(name)").eq("organization_id", org.id).eq("profile_id", user.id).maybeSingle();
   const role = Array.isArray(membership?.roles) ? membership?.roles[0]?.name : (membership?.roles as { name: string } | null | undefined)?.name;
@@ -19,8 +20,10 @@ export default async function OrgLayout({ children, params }: { children: React.
   const items: NavItem[] = [
     ...(canReports ? [{ href: `${base}/dashboard`, label: "Dashboard", icon: "dashboard" as const, group: "Overview" }] : []),
     { href: base, label: "Buildings", icon: "building", group: "Overview", exact: true },
+    { href: `${base}/notifications`, label: "Notifications", icon: "bell", group: "Overview", badge: unread ?? 0 },
     { href: `${base}/residents`, label: "Residents", icon: "users", group: "People" },
     ...(canStaff ? [{ href: `${base}/staff`, label: "Staff", icon: "briefcase" as const, group: "People" }] : []),
+    ...(canComplaints ? [{ href: `${base}/complaints`, label: "Complaints", icon: "tool" as const, group: "People" }] : []),
     ...(canTeam ? [{ href: `${base}/team`, label: "Team", icon: "shield" as const, group: "People" }] : []),
     ...(canFees ? [{ href: `${base}/fees`, label: "Fees", icon: "rupee" as const, group: "Money" }] : []),
     ...(canExpenses || canReports ? [{ href: `${base}/expenses`, label: "Expenses", icon: "receipt" as const, group: "Money" }] : []),

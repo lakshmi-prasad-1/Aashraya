@@ -44,3 +44,26 @@ For the page/e2e checks: `npm run build && npx next start -p 3100`, then `APP_UR
 - Payments, dues, adjustments, deposits and audit rows are never edited or deleted. Mistakes are fixed by reversing a payment or adding an adjustment.
 - Balances are computed (`due_balances`, `resident_balances`); nothing derived is stored.
 - A resident's home building never changes (money rows depend on it).
+
+
+---
+
+## Status
+
+All planned phases are built and covered by automated checks:
+
+| Phase | What | Check |
+|---|---|---|
+| 0-1 | Sign-in, organizations, roles, building access | `npm run verify:isolation` |
+| 2-3 | Buildings, floors, rooms, beds, areas, inventory | `npm run verify:structure` |
+| 4-5 | Residents, stays, fees, payments, receipts, deposits | `npm run verify:money` |
+| 6 | Uploads, staff and salaries, expenses | `npm run verify:phase6` |
+| 7 | Dashboard, reports, CSV import, PDF receipts, WhatsApp | `npm run verify:dashboard`, `verify:reports`, `verify:import` |
+| 8 | Complaints, notifications, resident portal | `npm run verify:phase8`, `verify:phase8ui` |
+| 9 | Security audit, login lock-out, backups, headers | `npm run verify:phase8` (audit), `npm run backup` |
+
+Plus `npm test` (unit), `npm run verify:pages`, `npm run verify:e2e`. The browser checks need the app running (`npm run build && npx next start -p 3100`).
+
+- **Try it with sample data:** `npm run seed:demo` then sign in as `demo-owner` / `Demo@12345`.
+- **Owner's guide:** [docs/OWNER-GUIDE.md](docs/OWNER-GUIDE.md)
+- **Going live (rotate keys, production project, Vercel, backups):** [docs/DEPLOY.md](docs/DEPLOY.md)

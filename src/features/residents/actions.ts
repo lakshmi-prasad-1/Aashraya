@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { dbError } from "@/lib/db-error";
 import { saveAttachment } from "@/lib/storage/attachments";
 import { validateUploadedFile } from "@/lib/storage/validation";
@@ -162,8 +163,21 @@ export async function checkOutResident(_prev: FormState, formData: FormData): Pr
     p_resident: parsed.data.residentId, p_date: parsed.data.date, p_waive_remaining: parsed.data.waive, p_reason: parsed.data.reason,
   });
   if (error) return { error: dbError(error) };
+
+  // A resident who has left must not keep portal access to fees, receipts and complaints. This runs only after the
+  // check_out function above succeeded (it enforces permission and building access); the profile is switched off the
+  // same way "Disable login" does it, so it can be re-enabled from the resident page if ever needed.
+  let loginNote = "";
+  const admin = createAdminClient();
+  const { data: link } = await admin.from("resident_logins").select("profile_id").eq("resident_id", parsed.data.residentId).maybeSingle();
+  if (link) {
+    const { error: disableError } = await admin.from("profiles").update({ status: "disabled" }).eq("id", link.profile_id);
+    loginNote = disableError
+      ? " The resident's portal login could not be switched off. Please disable it from the resident page."
+      : " Their portal login was switched off.";
+  }
   revalidatePath(`/o/${slug}/residents`, "layout");
-  return { success: "Checked out" };
+  return { success: `Checked out.${loginNote}` };
 }
 
 export async function reactivateResident(_prev: FormState, formData: FormData): Promise<FormState> {

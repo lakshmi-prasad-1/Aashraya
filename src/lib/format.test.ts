@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { monthBounds, parseDay, parseMonth } from "./format";
+import { monthBounds, parseDay, parseMonth, timeAgo } from "./format";
+
+describe("timeAgo", () => {
+  const now = Date.parse("2027-03-10T12:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const MIN = 60_000;
+
+  it("says just now for under a minute, and for clock-skewed future times", () => {
+    expect(timeAgo(ago(30_000), now)).toBe("just now");
+    expect(timeAgo(ago(-5 * MIN), now)).toBe("just now");
+  });
+  it("counts whole minutes, then whole hours, rounding down", () => {
+    expect(timeAgo(ago(MIN), now)).toBe("1 min ago");
+    expect(timeAgo(ago(59 * MIN + 59_000), now)).toBe("59 min ago");
+    expect(timeAgo(ago(60 * MIN), now)).toBe("1 h ago");
+    expect(timeAgo(ago(90 * MIN), now)).toBe("1 h ago");
+    expect(timeAgo(ago(1439 * MIN), now)).toBe("23 h ago");
+  });
+  it("shows the date from one day on", () => {
+    expect(timeAgo(ago(1440 * MIN), now)).toMatch(/^\d{2} [A-Za-z]{3}$/);
+  });
+  it("returns nothing for missing or invalid input", () => {
+    expect(timeAgo(null, now)).toBe("");
+    expect(timeAgo(undefined, now)).toBe("");
+    expect(timeAgo("not a date", now)).toBe("");
+  });
+});
 
 describe("month and day parsing", () => {
   it("finds month ends, including leap years", () => {

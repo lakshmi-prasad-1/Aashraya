@@ -16,6 +16,8 @@ import { addAdjustment, recordDeposit, renewAssignment, reversePayment } from "@
 import { CustomFieldInputs, ResidentFields } from "@/features/residents/form-fields";
 import type { FieldDef } from "@/features/residents/custom-fields";
 import { AssignFeeForm, RecordPaymentForm } from "./resident-forms";
+import { ResidentLoginPanel } from "./portal-forms";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const STATUS_CHIP: Record<DueStatus, string> = {
   paid: "bg-green-50 text-green-800", partial: "bg-amber-50 text-amber-800",
@@ -100,6 +102,8 @@ export default async function ResidentPage({
   const outstanding = Number(balance.outstanding);
   const hidden = { slug, residentId };
   const cur = org.currency;
+  const { data: loginLink } = canManage ? await supabase.from("resident_logins").select("profile_id").eq("resident_id", residentId).maybeSingle() : { data: null };
+  const loginProfile = loginLink ? (await createAdminClient().from("profiles").select("login_id, status").eq("id", loginLink.profile_id).maybeSingle()).data : null;
 
   return (
     <>
@@ -404,6 +408,16 @@ export default async function ResidentPage({
           <ActionForm action={reactivateResident} hidden={hidden} className="mt-2">
             <SmallButton confirm="Make this resident active again? Their history stays.">Make active again</SmallButton>
           </ActionForm>
+        </section>
+      ) : null}
+
+      {/* ---------------- Resident portal login ---------------- */}
+      {canManage ? (
+        <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
+          <h2 className="text-base font-semibold">Resident login</h2>
+          <p className="mt-0.5 text-sm text-zinc-500">Optional. Lets the resident sign in to see their own fees, receipts and complaints, and raise complaints. They never see anyone else&apos;s information.</p>
+          <ResidentLoginPanel slug={slug} residentId={residentId} suggested={(resident.phone ?? "").replace(/\D/g, "").slice(-10)} active={active}
+            login={loginProfile ? { loginId: loginProfile.login_id, status: loginProfile.status } : null} />
         </section>
       ) : null}
 

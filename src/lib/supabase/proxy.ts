@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 
-const PUBLIC_PATHS = ["/login"];
+// /api/health is the keep-alive ping; /api/cron/* checks its own secret. Everything else needs a signed-in user.
+const PUBLIC_PATHS = ["/login", "/api/health", "/api/cron"];
 
 /** Refreshes the Supabase session cookie and sends signed-out visitors to /login. Real authorization happens in pages/actions/RLS. */
 export async function updateSession(request: NextRequest) {

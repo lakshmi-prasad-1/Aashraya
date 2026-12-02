@@ -12,6 +12,20 @@ export function formatDate(value: string | null | undefined): string {
   return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/**
+ * Short "how long ago" label for a timestamp ("just now", "5 min ago", "3 h ago"); anything a day or older shows the
+ * date ("02 Dec"). Whole minutes/hours are rounded down, so "1 h ago" never means 59 minutes. `now` is injectable for tests.
+ */
+export function timeAgo(iso: string | null | undefined, now: number = Date.now()): string {
+  const t = iso ? new Date(iso).getTime() : NaN;
+  if (Number.isNaN(t)) return "";
+  const minutes = Math.floor((now - t) / 60000);
+  if (minutes < 1) return "just now"; // also covers timestamps slightly in the future (clock skew)
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+  return new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+}
+
 /** Today's date (YYYY-MM-DD) in the organization's timezone, so "today" and "overdue" match the owner's wall clock. */
 export function todayIn(timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
