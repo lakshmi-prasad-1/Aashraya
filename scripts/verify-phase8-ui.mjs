@@ -20,6 +20,12 @@ async function noOverflow(page, label) {
   check(`mobile 390px no overflow: ${label}`, scrollWidth <= innerWidth, `${scrollWidth}/${innerWidth}`);
 }
 
+// The resident login is created by the app itself (not by the test harness), so remove it here.
+async function removeAppCreatedUsers() {
+  const { data } = await admin.auth.admin.listUsers({ perPage: 200 });
+  for (const u of data?.users ?? []) if (u.email === `${tag}-res@login.invalid`.toLowerCase()) await admin.auth.admin.deleteUser(u.id);
+}
+
 try {
   const org = await makeOrg("p8ui");
   const slug = `${tag}-p8ui`.toLowerCase();
@@ -210,11 +216,13 @@ try {
 
   check("no JS errors", errors.length === 0, errors.join(" | "));
   await browser.close();
+  await removeAppCreatedUsers();
   await finish();
 } catch (e) {
   if (browser) {
     try { const pages = browser.contexts().flatMap((c) => c.pages()); if (pages[0]) console.error("URL at failure:", pages[0].url()); } catch {}
     await browser.close().catch(() => {});
   }
+  await removeAppCreatedUsers();
   await finish(e);
 }
