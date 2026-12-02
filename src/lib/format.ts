@@ -24,9 +24,12 @@ export function addDays(value: string, days: number): string {
 
 export type DueStatus = "paid" | "partial" | "overdue" | "pending";
 
-export function dueStatus(due: { outstanding: number | string; paid: number | string; amount: number | string; due_date: string }, today: string): DueStatus {
-  const out = Number(due.outstanding);
+export function dueStatus(
+  due: { outstanding: number | string | null; paid: number | string | null; amount: number | string | null; due_date: string | null },
+  today: string,
+): DueStatus {
+  const out = Number(due.outstanding ?? 0);
   if (out <= 0) return "paid";
-  if (due.due_date < today) return "overdue";
-  return Number(due.paid) > 0 ? "partial" : "pending";
+  if (due.due_date && due.due_date < today) return "overdue";
+  return Number(due.paid ?? 0) > 0 ? "partial" : "pending";
 }

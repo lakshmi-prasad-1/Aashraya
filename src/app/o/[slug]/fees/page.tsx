@@ -79,26 +79,28 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
         <h2 className="mb-2 font-medium">Who to follow up with</h2>
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
-            <tr><th className="py-1">Resident</th><th>Building</th><th>Oldest due</th><th className="text-right">Overdue</th><th className="text-right">Total owed</th></tr>
-          </thead>
-          <tbody>
-            {ranked.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">Nothing is overdue. 🎉</td></tr> : null}
-            {ranked.map(([id, v]) => {
-              const r = resident.get(id);
-              return (
-                <tr key={id} className="border-t border-zinc-100">
-                  <td className="py-1.5"><Link className="text-blue-700 hover:underline" href={`/o/${slug}/residents/${id}`}>{r?.full_name ?? "Resident"}</Link> <span className="text-xs text-zinc-400">{r?.code}</span></td>
-                  <td>{r ? buildingName.get(r.building_id) : ""}</td>
-                  <td>{formatDate(v.oldest)}</td>
-                  <td className="text-right font-medium text-red-700">{formatMoney(v.overdue, cur)}</td>
-                  <td className="text-right">{formatMoney(v.owed, cur)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
+              <tr><th className="py-1">Resident</th><th>Building</th><th>Oldest due</th><th className="text-right">Overdue</th><th className="text-right">Total owed</th></tr>
+            </thead>
+            <tbody>
+              {ranked.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">Nothing is overdue. 🎉</td></tr> : null}
+              {ranked.map(([id, v]) => {
+                const r = resident.get(id);
+                return (
+                  <tr key={id} className="border-t border-zinc-100">
+                    <td className="py-1.5"><Link className="text-blue-700 hover:underline" href={`/o/${slug}/residents/${id}`}>{r?.full_name ?? "Resident"}</Link> <span className="text-xs text-zinc-400">{r?.code}</span></td>
+                    <td>{r ? buildingName.get(r.building_id) : ""}</td>
+                    <td>{formatDate(v.oldest)}</td>
+                    <td className="text-right font-medium text-red-700">{formatMoney(v.overdue, cur)}</td>
+                    <td className="text-right">{formatMoney(v.owed, cur)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">

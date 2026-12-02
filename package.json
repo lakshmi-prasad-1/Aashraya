@@ -16,6 +16,7 @@
     "verify:structure": "node --env-file=.env.local scripts/verify-structure.mjs",
     "db:status": "node --env-file=.env.local scripts/db.mjs status",
     "db:push": "node --env-file=.env.local scripts/db.mjs push",
+    "db:types": "node --env-file=.env.local scripts/db.mjs types",
     "db:mark-applied": "node --env-file=.env.local scripts/db.mjs mark-applied",
     "verify:money": "node --env-file=.env.local scripts/verify-residents-fees.mjs",
     "verify:pages": "node --env-file=.env.local scripts/smoke-pages.mjs",

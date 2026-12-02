@@ -12,7 +12,7 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
         <option>Staff</option>
       </Select>
       <Field label="Full name" name="fullName" required />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Login ID (phone number or username)" name="loginId" required />
         <Field label="Phone (optional)" name="phone" inputMode="tel" />
       </div>

@@ -49,12 +49,15 @@ export async function requirePlatformAdmin(): Promise<CurrentUser> {
   return user;
 }
 
-/** Organizations the user belongs to (RLS already limits this to their own). */
+/** Organizations the current user belongs to (filters by profile_id since org_members_select also allows viewing colleagues). */
 export async function getMyOrganizations() {
+  const user = await getCurrentUser();
+  if (!user) return [];
   const supabase = await createClient();
   const { data } = await supabase
     .from("org_members")
     .select("organization_id, status, organizations(id, name, slug), roles(name, is_owner)")
+    .eq("profile_id", user.id)
     .eq("status", "active");
   return data ?? [];
 }

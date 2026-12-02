@@ -135,16 +135,18 @@ export default async function ResidentPage({
         ) : null}
 
         {stays.length > 0 ? (
-          <table className="mt-4 w-full text-left text-sm">
-            <thead className="text-xs uppercase text-zinc-500"><tr><th className="py-1">Bed</th><th>From</th><th>To</th></tr></thead>
-            <tbody>
-              {stays.map((s) => (
-                <tr key={s.id} className="border-t border-zinc-100">
-                  <td className="py-1">{bedName.get(s.bed_id)}</td><td>{formatDate(s.start_date)}</td><td>{s.end_date ? formatDate(s.end_date) : "now"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs uppercase text-zinc-500"><tr><th className="py-1">Bed</th><th>From</th><th>To</th></tr></thead>
+              <tbody>
+                {stays.map((s) => (
+                  <tr key={s.id} className="border-t border-zinc-100">
+                    <td className="py-1">{bedName.get(s.bed_id)}</td><td>{formatDate(s.start_date)}</td><td>{s.end_date ? formatDate(s.end_date) : "now"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : null}
       </section>
 
@@ -229,34 +231,36 @@ export default async function ResidentPage({
               <RecordPaymentForm slug={slug} residentId={residentId} openDues={openDues} today={today} currency={cur} credit={Number(balance.credit)} />
             </div>
           ) : null}
-          <table className="mt-4 w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500"><tr><th className="py-1">Receipt</th><th>Date</th><th>Method</th><th className="text-right">Amount</th><th /></tr></thead>
-            <tbody>
-              {payments.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">No payments yet.</td></tr> : null}
-              {payments.map((p) => (
-                <tr key={p.id} className="border-t border-zinc-100 align-top">
-                  <td className="py-1.5">
-                    <Link href={`/o/${slug}/receipts/${p.id}`} className="text-blue-700 hover:underline">{p.receipt_no}</Link>
-                    {p.reversed_at ? <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">Reversed: {p.reverse_reason}</span> : null}
-                  </td>
-                  <td>{formatDate(p.paid_on)}</td>
-                  <td>{METHOD_LABEL[p.method]}{p.reference ? <span className="text-xs text-zinc-500"> · {p.reference}</span> : null}</td>
-                  <td className={`text-right ${p.reversed_at ? "text-zinc-400 line-through" : ""}`}>{formatMoney(p.amount, cur)}</td>
-                  <td className="pl-3 text-right">
-                    {canReverse && !p.reversed_at ? (
-                      <details className="text-xs">
-                        <summary className="cursor-pointer text-zinc-500">Reverse</summary>
-                        <ActionForm action={reversePayment} hidden={{ slug, paymentId: p.id }} className="mt-1 flex items-end gap-1">
-                          <input name="reason" placeholder="Reason (required)" aria-label="Reason" className="w-40 rounded border border-zinc-300 px-2 py-1" />
-                          <SmallButton danger confirm="Reverse this payment? The money will no longer count against the dues.">Reverse</SmallButton>
-                        </ActionForm>
-                      </details>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500"><tr><th className="py-1">Receipt</th><th>Date</th><th>Method</th><th className="text-right">Amount</th><th /></tr></thead>
+              <tbody>
+                {payments.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-zinc-400">No payments yet.</td></tr> : null}
+                {payments.map((p) => (
+                  <tr key={p.id} className="border-t border-zinc-100 align-top">
+                    <td className="py-1.5">
+                      <Link href={`/o/${slug}/receipts/${p.id}`} className="text-blue-700 hover:underline">{p.receipt_no}</Link>
+                      {p.reversed_at ? <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">Reversed: {p.reverse_reason}</span> : null}
+                    </td>
+                    <td>{formatDate(p.paid_on)}</td>
+                    <td>{METHOD_LABEL[p.method]}{p.reference ? <span className="text-xs text-zinc-500"> · {p.reference}</span> : null}</td>
+                    <td className={`text-right ${p.reversed_at ? "text-zinc-400 line-through" : ""}`}>{formatMoney(p.amount, cur)}</td>
+                    <td className="pl-3 text-right">
+                      {canReverse && !p.reversed_at ? (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer text-zinc-500">Reverse</summary>
+                          <ActionForm action={reversePayment} hidden={{ slug, paymentId: p.id }} className="mt-1 flex items-end gap-1">
+                            <input name="reason" placeholder="Reason (required)" aria-label="Reason" className="w-40 rounded border border-zinc-300 px-2 py-1" />
+                            <SmallButton danger confirm="Reverse this payment? The money will no longer count against the dues.">Reverse</SmallButton>
+                          </ActionForm>
+                        </details>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 
@@ -303,9 +307,9 @@ export default async function ResidentPage({
                 label="Check-out date"
                 name="date"
                 type="date"
-                min={currentBed ? addDays(currentBed.occupied_since, 1) : undefined}
-                defaultValue={currentBed && today <= currentBed.occupied_since ? addDays(currentBed.occupied_since, 1) : today}
-                hint={currentBed ? `Must be after the check-in date (${formatDate(currentBed.occupied_since)}).` : undefined}
+                min={currentBed?.occupied_since ? addDays(currentBed.occupied_since, 1) : undefined}
+                defaultValue={currentBed?.occupied_since && today <= currentBed.occupied_since ? addDays(currentBed.occupied_since, 1) : today}
+                hint={currentBed?.occupied_since ? `Must be after the check-in date (${formatDate(currentBed.occupied_since)}).` : undefined}
                 required
               />
               {canWaive ? <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="waive" /> Waive whatever is still owed</label> : <span />}

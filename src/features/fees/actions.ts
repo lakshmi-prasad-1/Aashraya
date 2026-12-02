@@ -88,12 +88,13 @@ export async function assignFee(_prev: FormState, formData: FormData): Promise<F
   if (!planId.data && periodRaw === "plan") return { error: "Choose how often this fee repeats" };
 
   const supabase = await createClient();
+  // `assign_fee` accepts NULL for p_plan / p_amount / p_period_months (without SQL defaults), which supabase gen types marks non-null.
   const { error } = await supabase.rpc("assign_fee", {
     p_resident: residentId.data,
-    p_plan: planId.data,
+    p_plan: planId.data as string,
     p_label: String(formData.get("label") ?? ""),
-    p_amount: amount && amount.ok ? amount.value : null,
-    p_period_months: periodMonths,
+    p_amount: (amount && amount.ok ? amount.value : null) as number,
+    p_period_months: periodMonths as number,
     p_start: start.data,
     p_terms: terms.data,
     p_due_offset_days: offset.data,
@@ -140,7 +141,7 @@ export async function recordPayment(_prev: FormState, formData: FormData): Promi
     p_paid_on: paidOn.data,
     p_note: String(formData.get("note") ?? "").slice(0, 300),
     p_idempotency: key.data,
-    p_due_ids: dueIds.data.length ? dueIds.data : null,
+    p_due_ids: dueIds.data.length ? dueIds.data : undefined,
   });
   if (error) return { error: dbError(error) };
   refresh(slug);

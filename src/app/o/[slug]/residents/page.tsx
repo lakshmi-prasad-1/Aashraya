@@ -75,7 +75,7 @@ export default async function ResidentsPage({
 
       <form className="mt-4 flex flex-wrap items-center gap-2">
         {status !== "active" ? <input type="hidden" name="status" value={status} /> : null}
-        <input name="q" defaultValue={q} placeholder="Search name, phone or code" className="w-60 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm" />
+        <input name="q" defaultValue={q} placeholder="Search name, phone or code" className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm sm:w-60" />
         <select name="building" defaultValue={buildingFilter} className="rounded-md border border-zinc-300 bg-white px-2 py-2 text-sm">
           <option value="">All buildings</option>
           {(buildings.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}

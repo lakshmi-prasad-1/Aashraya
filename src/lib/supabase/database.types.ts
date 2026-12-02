@@ -1,0 +1,1099 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "areas": {
+                  Row: {
+                    "archived_at": string | null,"area_type_id": string | null,"building_id": string,"created_at": string,"floor_id": string | null,"id": string,"name": string,"notes": string | null,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"area_type_id"?: string | null,"building_id": string,"created_at"?: string,"floor_id"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"area_type_id"?: string | null,"building_id"?: string,"created_at"?: string,"floor_id"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "areas_floor_id_building_id_fkey"
+      columns: ["floor_id","building_id"]
+isOneToOne: false
+      referencedRelation: "floors"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "areas_organization_id_area_type_id_fkey"
+      columns: ["organization_id","area_type_id"]
+isOneToOne: false
+      referencedRelation: "catalog_items"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "areas_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "areas_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"audit_logs": {
+                  Row: {
+                    "action": string,"actor": string | null,"at": string,"id": number,"new_data": Json | null,"old_data": Json | null,"organization_id": string,"row_id": string | null,"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor"?: string | null,"at"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null,"organization_id": string,"row_id"?: string | null,"table_name": string
+                  }
+                  Update: {
+                    "action"?: string,"actor"?: string | null,"at"?: string,"id"?: never,"new_data"?: Json | null,"old_data"?: Json | null,"organization_id"?: string,"row_id"?: string | null,"table_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "audit_logs_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"beds": {
+                  Row: {
+                    "archived_at": string | null,"building_id": string,"created_at": string,"id": string,"label": string,"notes": string | null,"organization_id": string,"room_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"building_id": string,"created_at"?: string,"id"?: string,"label": string,"notes"?: string | null,"organization_id": string,"room_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"building_id"?: string,"created_at"?: string,"id"?: string,"label"?: string,"notes"?: string | null,"organization_id"?: string,"room_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "beds_room_id_building_id_fkey"
+      columns: ["room_id","building_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"building_access": {
+                  Row: {
+                    "building_id": string,"created_at": string,"member_id": string,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "building_id": string,"created_at"?: string,"member_id": string,"organization_id": string
+                  }
+                  Update: {
+                    "building_id"?: string,"created_at"?: string,"member_id"?: string,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "building_access_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "building_access_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "building_access_organization_id_member_id_fkey"
+      columns: ["organization_id","member_id"]
+isOneToOne: false
+      referencedRelation: "org_members"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"buildings": {
+                  Row: {
+                    "address": string | null,"archived_at": string | null,"code": string | null,"created_at": string,"id": string,"name": string,"notes": string | null,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"archived_at"?: string | null,"code"?: string | null,"created_at"?: string,"id"?: string,"name": string,"notes"?: string | null,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"archived_at"?: string | null,"code"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "buildings_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"catalog_items": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"id": string,"kind": string,"name": string,"organization_id": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"name": string,"organization_id": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"name"?: string,"organization_id"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "catalog_items_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"custom_field_definitions": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"entity": string,"field_type": string,"id": string,"key": string,"label": string,"options": NonNullable<Json>,"organization_id": string,"required": boolean,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"entity"?: string,"field_type": string,"id"?: string,"key": string,"label": string,"options"?: NonNullable<Json>,"organization_id": string,"required"?: boolean,"sort_order"?: number
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"entity"?: string,"field_type"?: string,"id"?: string,"key"?: string,"label"?: string,"options"?: NonNullable<Json>,"organization_id"?: string,"required"?: boolean,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_field_definitions_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"deposit_transactions": {
+                  Row: {
+                    "amount": number,"building_id": string,"created_at": string,"created_by": string | null,"id": string,"kind": string,"method": string | null,"note": string | null,"organization_id": string,"reference": string | null,"resident_id": string,"txn_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"building_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"method"?: string | null,"note"?: string | null,"organization_id": string,"reference"?: string | null,"resident_id": string,"txn_date": string
+                  }
+                  Update: {
+                    "amount"?: number,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"method"?: string | null,"note"?: string | null,"organization_id"?: string,"reference"?: string | null,"resident_id"?: string,"txn_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deposit_transactions_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "deposit_transactions_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"document_sequences": {
+                  Row: {
+                    "key": string,"next_value": number,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"next_value"?: number,"organization_id": string
+                  }
+                  Update: {
+                    "key"?: string,"next_value"?: number,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_sequences_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fee_adjustments": {
+                  Row: {
+                    "amount": number,"building_id": string,"created_at": string,"created_by": string | null,"due_id": string,"id": string,"kind": string,"organization_id": string,"reason": string,"resident_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_id": string,"id"?: string,"kind": string,"organization_id": string,"reason": string,"resident_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_id"?: string,"id"?: string,"kind"?: string,"organization_id"?: string,"reason"?: string,"resident_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_adjustments_due_id_building_id_fkey"
+      columns: ["due_id","building_id"]
+isOneToOne: false
+      referencedRelation: "due_balances"
+      referencedColumns: ["due_id","building_id"]
+    },{
+      foreignKeyName: "fee_adjustments_due_id_building_id_fkey"
+      columns: ["due_id","building_id"]
+isOneToOne: false
+      referencedRelation: "fee_dues"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "fee_adjustments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "fee_adjustments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"fee_dues": {
+                  Row: {
+                    "amount": number,"assignment_id": string | null,"building_id": string,"created_at": string,"created_by": string | null,"due_date": string,"id": string,"label": string,"organization_id": string,"period_end": string | null,"period_start": string,"resident_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"assignment_id"?: string | null,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_date": string,"id"?: string,"label": string,"organization_id": string,"period_end"?: string | null,"period_start": string,"resident_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"assignment_id"?: string | null,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"id"?: string,"label"?: string,"organization_id"?: string,"period_end"?: string | null,"period_start"?: string,"resident_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_dues_assignment_id_building_id_fkey"
+      columns: ["assignment_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_fee_assignments"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "fee_dues_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "fee_dues_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"fee_plans": {
+                  Row: {
+                    "amount": number,"archived_at": string | null,"building_id": string | null,"created_at": string,"id": string,"name": string,"notes": string | null,"organization_id": string,"period_months": number | null,"service": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"notes"?: string | null,"organization_id": string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"organization_id"?: string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_plans_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "fee_plans_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"floors": {
+                  Row: {
+                    "archived_at": string | null,"building_id": string,"created_at": string,"id": string,"label": string,"notes": string | null,"organization_id": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"building_id": string,"created_at"?: string,"id"?: string,"label": string,"notes"?: string | null,"organization_id": string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"building_id"?: string,"created_at"?: string,"id"?: string,"label"?: string,"notes"?: string | null,"organization_id"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "floors_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "floors_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"inventory_events": {
+                  Row: {
+                    "actor": string | null,"building_id": string,"condition_after": string | null,"condition_before": string | null,"created_at": string,"event_type": string,"id": number,"item_id": string,"organization_id": string,"quantity_after": number | null,"quantity_before": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor"?: string | null,"building_id": string,"condition_after"?: string | null,"condition_before"?: string | null,"created_at"?: string,"event_type": string,"id"?: never,"item_id": string,"organization_id": string,"quantity_after"?: number | null,"quantity_before"?: number | null
+                  }
+                  Update: {
+                    "actor"?: string | null,"building_id"?: string,"condition_after"?: string | null,"condition_before"?: string | null,"created_at"?: string,"event_type"?: string,"id"?: never,"item_id"?: string,"organization_id"?: string,"quantity_after"?: number | null,"quantity_before"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_events_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "inventory_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "inventory_events_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"inventory_items": {
+                  Row: {
+                    "archived_at": string | null,"area_id": string | null,"bed_id": string | null,"building_id": string,"condition": string,"created_at": string,"floor_id": string | null,"id": string,"item_type_id": string,"notes": string | null,"organization_id": string,"purchase_date": string | null,"quantity": number,"room_id": string | null,"serial_no": string | null,"updated_at": string,"warranty_until": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"area_id"?: string | null,"bed_id"?: string | null,"building_id": string,"condition"?: string,"created_at"?: string,"floor_id"?: string | null,"id"?: string,"item_type_id": string,"notes"?: string | null,"organization_id": string,"purchase_date"?: string | null,"quantity"?: number,"room_id"?: string | null,"serial_no"?: string | null,"updated_at"?: string,"warranty_until"?: string | null
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"area_id"?: string | null,"bed_id"?: string | null,"building_id"?: string,"condition"?: string,"created_at"?: string,"floor_id"?: string | null,"id"?: string,"item_type_id"?: string,"notes"?: string | null,"organization_id"?: string,"purchase_date"?: string | null,"quantity"?: number,"room_id"?: string | null,"serial_no"?: string | null,"updated_at"?: string,"warranty_until"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "inventory_items_area_id_building_id_fkey"
+      columns: ["area_id","building_id"]
+isOneToOne: false
+      referencedRelation: "areas"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "inventory_items_bed_id_building_id_fkey"
+      columns: ["bed_id","building_id"]
+isOneToOne: false
+      referencedRelation: "bed_directory"
+      referencedColumns: ["bed_id","building_id"]
+    },{
+      foreignKeyName: "inventory_items_bed_id_building_id_fkey"
+      columns: ["bed_id","building_id"]
+isOneToOne: false
+      referencedRelation: "beds"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "inventory_items_floor_id_building_id_fkey"
+      columns: ["floor_id","building_id"]
+isOneToOne: false
+      referencedRelation: "floors"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "inventory_items_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "inventory_items_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "inventory_items_organization_id_item_type_id_fkey"
+      columns: ["organization_id","item_type_id"]
+isOneToOne: false
+      referencedRelation: "catalog_items"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "inventory_items_room_id_building_id_fkey"
+      columns: ["room_id","building_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"org_members": {
+                  Row: {
+                    "created_at": string,"id": string,"organization_id": string,"profile_id": string,"role_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"organization_id": string,"profile_id": string,"role_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"organization_id"?: string,"profile_id"?: string,"role_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "org_members_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "org_members_organization_id_role_id_fkey"
+      columns: ["organization_id","role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "org_members_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "address": string | null,"avg_strength": number | null,"city": string | null,"created_at": string,"created_by": string | null,"currency": string,"expected_building_count": number | null,"id": string,"name": string,"pincode": string | null,"slug": string,"state": string | null,"status": string,"timezone": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"avg_strength"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name": string,"pincode"?: string | null,"slug": string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"avg_strength"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name"?: string,"pincode"?: string | null,"slug"?: string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "organizations_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payment_allocations": {
+                  Row: {
+                    "amount": number,"building_id": string,"created_at": string,"due_id": string,"id": string,"organization_id": string,"payment_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"building_id": string,"created_at"?: string,"due_id": string,"id"?: string,"organization_id": string,"payment_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"building_id"?: string,"created_at"?: string,"due_id"?: string,"id"?: string,"organization_id"?: string,"payment_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payment_allocations_due_id_building_id_fkey"
+      columns: ["due_id","building_id"]
+isOneToOne: false
+      referencedRelation: "due_balances"
+      referencedColumns: ["due_id","building_id"]
+    },{
+      foreignKeyName: "payment_allocations_due_id_building_id_fkey"
+      columns: ["due_id","building_id"]
+isOneToOne: false
+      referencedRelation: "fee_dues"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "payment_allocations_payment_id_building_id_fkey"
+      columns: ["payment_id","building_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount": number,"building_id": string,"created_at": string,"id": string,"idempotency_key": string | null,"method": string,"note": string | null,"organization_id": string,"paid_on": string,"receipt_no": string,"received_by": string | null,"reference": string | null,"resident_id": string,"reverse_reason": string | null,"reversed_at": string | null,"reversed_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"building_id": string,"created_at"?: string,"id"?: string,"idempotency_key"?: string | null,"method": string,"note"?: string | null,"organization_id": string,"paid_on": string,"receipt_no": string,"received_by"?: string | null,"reference"?: string | null,"resident_id": string,"reverse_reason"?: string | null,"reversed_at"?: string | null,"reversed_by"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"building_id"?: string,"created_at"?: string,"id"?: string,"idempotency_key"?: string | null,"method"?: string,"note"?: string | null,"organization_id"?: string,"paid_on"?: string,"receipt_no"?: string,"received_by"?: string | null,"reference"?: string | null,"resident_id"?: string,"reverse_reason"?: string | null,"reversed_at"?: string | null,"reversed_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "payments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"permissions": {
+                  Row: {
+                    "description": string,"key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description": string,"key": string
+                  }
+                  Update: {
+                    "description"?: string,"key"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"full_name": string,"id": string,"is_platform_admin": boolean,"login_id": string,"must_change_password": boolean,"phone": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"full_name": string,"id": string,"is_platform_admin"?: boolean,"login_id": string,"must_change_password"?: boolean,"phone"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"full_name"?: string,"id"?: string,"is_platform_admin"?: boolean,"login_id"?: string,"must_change_password"?: boolean,"phone"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"resident_fee_assignments": {
+                  Row: {
+                    "amount": number,"building_id": string,"created_at": string,"created_by": string | null,"due_offset_days": number,"ended_on": string | null,"id": string,"label": string,"organization_id": string,"period_months": number | null,"plan_id": string | null,"resident_id": string,"service": string,"start_date": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_offset_days"?: number,"ended_on"?: string | null,"id"?: string,"label": string,"organization_id": string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id": string,"service"?: string,"start_date": string,"status"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_offset_days"?: number,"ended_on"?: string | null,"id"?: string,"label"?: string,"organization_id"?: string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id"?: string,"service"?: string,"start_date"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resident_fee_assignments_organization_id_plan_id_fkey"
+      columns: ["organization_id","plan_id"]
+isOneToOne: false
+      referencedRelation: "fee_plans"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "resident_fee_assignments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "resident_fee_assignments_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"resident_types": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"id": string,"includes_food": boolean,"includes_stay": boolean,"name": string,"organization_id": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"includes_food"?: boolean,"includes_stay"?: boolean,"name": string,"organization_id": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"includes_food"?: boolean,"includes_stay"?: boolean,"name"?: string,"organization_id"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resident_types_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"residents": {
+                  Row: {
+                    "address": string | null,"alt_phone": string | null,"archived_at": string | null,"building_id": string,"code": string | null,"created_at": string,"custom": NonNullable<Json>,"full_name": string,"guardian_name": string | null,"guardian_phone": string | null,"id": string,"join_date": string,"left_on": string | null,"notes": string | null,"organization_id": string,"phone": string | null,"resident_type_id": string,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id": string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name": string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"organization_id": string,"phone"?: string | null,"resident_type_id": string,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id"?: string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name"?: string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"organization_id"?: string,"phone"?: string | null,"resident_type_id"?: string,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "residents_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "residents_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "residents_organization_id_resident_type_id_fkey"
+      columns: ["organization_id","resident_type_id"]
+isOneToOne: false
+      referencedRelation: "resident_types"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"role_permissions": {
+                  Row: {
+                    "organization_id": string,"permission_key": string,"role_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "organization_id": string,"permission_key": string,"role_id": string
+                  }
+                  Update: {
+                    "organization_id"?: string,"permission_key"?: string,"role_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "role_permissions_organization_id_role_id_fkey"
+      columns: ["organization_id","role_id"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "role_permissions_permission_key_fkey"
+      columns: ["permission_key"]
+isOneToOne: false
+      referencedRelation: "permissions"
+      referencedColumns: ["key"]
+    }
+                  ]
+                },"roles": {
+                  Row: {
+                    "created_at": string,"id": string,"is_owner": boolean,"name": string,"organization_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"is_owner"?: boolean,"name": string,"organization_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"is_owner"?: boolean,"name"?: string,"organization_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "roles_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rooms": {
+                  Row: {
+                    "archived_at": string | null,"building_id": string,"category_id": string | null,"created_at": string,"custom": NonNullable<Json>,"floor_id": string,"id": string,"label": string,"notes": string | null,"organization_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"building_id": string,"category_id"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"floor_id": string,"id"?: string,"label": string,"notes"?: string | null,"organization_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"building_id"?: string,"category_id"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"floor_id"?: string,"id"?: string,"label"?: string,"notes"?: string | null,"organization_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rooms_floor_id_building_id_fkey"
+      columns: ["floor_id","building_id"]
+isOneToOne: false
+      referencedRelation: "floors"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "rooms_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "rooms_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "rooms_organization_id_category_id_fkey"
+      columns: ["organization_id","category_id"]
+isOneToOne: false
+      referencedRelation: "catalog_items"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"stays": {
+                  Row: {
+                    "bed_id": string,"building_id": string,"created_at": string,"created_by": string | null,"end_date": string | null,"id": string,"organization_id": string,"resident_id": string,"start_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bed_id": string,"building_id": string,"created_at"?: string,"created_by"?: string | null,"end_date"?: string | null,"id"?: string,"organization_id": string,"resident_id": string,"start_date": string
+                  }
+                  Update: {
+                    "bed_id"?: string,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"end_date"?: string | null,"id"?: string,"organization_id"?: string,"resident_id"?: string,"start_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "stays_bed_id_building_id_fkey"
+      columns: ["bed_id","building_id"]
+isOneToOne: false
+      referencedRelation: "bed_directory"
+      referencedColumns: ["bed_id","building_id"]
+    },{
+      foreignKeyName: "stays_bed_id_building_id_fkey"
+      columns: ["bed_id","building_id"]
+isOneToOne: false
+      referencedRelation: "beds"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "stays_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "stays_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "stays_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "stays_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            "bed_directory": {
+                  Row: {
+                    "bed_id": string,"bed_label": string,"bed_status": string,"building_id": string,"floor_id": string,"floor_label": string,"floor_order": number,"occupied_since": string | null,"organization_id": string,"resident_id": string | null,"resident_name": string | null,"room_id": string,"room_label": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                },"building_stats": {
+                  Row: {
+                    "beds": number | null,"building_id": string,"floors": number | null,"organization_id": string,"rooms": number | null,"usable_beds": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "beds"?: never,"building_id"?: string | null,"floors"?: never,"organization_id"?: string | null,"rooms"?: never,"usable_beds"?: never
+                         }
+                        Update: {
+                           "beds"?: never,"building_id"?: string | null,"floors"?: never,"organization_id"?: string | null,"rooms"?: never,"usable_beds"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "buildings_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"due_balances": {
+                  Row: {
+                    "adjustment": number | null,"amount": number,"assignment_id": string | null,"building_id": string,"due_date": string,"due_id": string,"label": string,"organization_id": string,"outstanding": number | null,"paid": number | null,"period_end": string | null,"period_start": string,"resident_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "fee_dues_assignment_id_building_id_fkey"
+      columns: ["assignment_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_fee_assignments"
+      referencedColumns: ["id","building_id"]
+    },{
+      foreignKeyName: "fee_dues_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id","building_id"]
+    },{
+      foreignKeyName: "fee_dues_resident_id_building_id_fkey"
+      columns: ["resident_id","building_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
+                },"resident_balances": {
+                  Row: {
+                    "building_id": string,"credit": number | null,"deposit_balance": number | null,"organization_id": string,"outstanding": number | null,"resident_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "building_id"?: string | null,"credit"?: never,"deposit_balance"?: never,"organization_id"?: string | null,"outstanding"?: never,"resident_id"?: string | null
+                         }
+                        Update: {
+                           "building_id"?: string | null,"credit"?: never,"deposit_balance"?: never,"organization_id"?: string | null,"outstanding"?: never,"resident_id"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "residents_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "residents_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
+                }
+          }
+          Functions: {
+            "_apply_credit":
+{ Args: { "p_resident": string }; Returns: undefined
+                           },
+"_due_outstanding":
+{ Args: { "p_due": string }; Returns: number
+                           },
+"_generate_dues":
+{ Args: { "p_assignment": string,"p_from": string,"p_terms": number }; Returns: undefined
+                           },
+"_insert_layout":
+{ Args: { "p_building": string,"p_layout": Json,"p_org": string }; Returns: undefined
+                           },
+"_insert_rooms":
+{ Args: { "p_building": string,"p_floor": string,"p_org": string,"p_rooms": Json }; Returns: undefined
+                           },
+"add_adjustment":
+{ Args: { "p_amount": number,"p_due": string,"p_kind": string,"p_reason": string }; Returns: undefined
+                           },
+"add_layout_to_building":
+{ Args: { "p_building": string,"p_layout": Json }; Returns: undefined
+                           },
+"add_rooms_to_floor":
+{ Args: { "p_floor": string,"p_rooms": Json }; Returns: undefined
+                           },
+"assign_fee":
+{ Args: { "p_amount": number,"p_due_offset_days"?: number,"p_label": string,"p_period_months": number,"p_plan": string,"p_resident": string,"p_start": string,"p_terms": number }; Returns: string
+                           },
+"can_access_building":
+{ Args: { "bid": string }; Returns: boolean
+                           },
+"check_in":
+{ Args: { "p_bed": string,"p_resident": string,"p_start": string }; Returns: string
+                           },
+"check_out":
+{ Args: { "p_date": string,"p_reason": string,"p_resident": string,"p_waive_remaining": boolean }; Returns: undefined
+                           },
+"create_building_with_layout":
+{ Args: { "p_address": string,"p_code": string,"p_layout": Json,"p_name": string,"p_org": string }; Returns: string
+                           },
+"has_permission":
+{ Args: { "org": string,"perm": string }; Returns: boolean
+                           },
+"is_org_owner":
+{ Args: { "org": string }; Returns: boolean
+                           },
+"is_platform_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"my_org_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"next_sequence":
+{ Args: { "p_key": string,"p_org": string }; Returns: number
+                           },
+"record_deposit":
+{ Args: { "p_amount": number,"p_date": string,"p_kind": string,"p_method": string,"p_note": string,"p_reference": string,"p_resident": string }; Returns: undefined
+                           },
+"record_payment":
+{ Args: { "p_amount": number,"p_due_ids"?: (string)[],"p_idempotency": string,"p_method": string,"p_note": string,"p_paid_on": string,"p_reference": string,"p_resident": string }; Returns: string
+                           },
+"renew_assignment":
+{ Args: { "p_assignment": string,"p_terms": number }; Returns: undefined
+                           },
+"reverse_payment":
+{ Args: { "p_payment": string,"p_reason": string }; Returns: undefined
+                           },
+"seed_default_catalog":
+{ Args: { "p_org": string }; Returns: undefined
+                           },
+"seed_resident_types":
+{ Args: { "p_org": string }; Returns: undefined
+                           },
+"set_member_buildings":
+{ Args: { "p_buildings": (string)[],"p_member": string }; Returns: undefined
+                           },
+"transfer_bed":
+{ Args: { "p_date": string,"p_new_bed": string,"p_resident": string }; Returns: string
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            
+          }
+        }
+} as const
