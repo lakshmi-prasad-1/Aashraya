@@ -445,6 +445,32 @@ isOneToOne: false
       referencedColumns: ["organization_id","id"]
     }
                   ]
+                },"import_batches": {
+                  Row: {
+                    "batch_key": string,"building_id": string,"created_at": string,"created_by": string | null,"id": string,"organization_id": string,"row_count": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_key": string,"building_id": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"organization_id": string,"row_count": number
+                  }
+                  Update: {
+                    "batch_key"?: string,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"organization_id"?: string,"row_count"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "import_batches_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "import_batches_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
                 },"inventory_events": {
                   Row: {
                     "actor": string | null,"building_id": string,"condition_after": string | null,"condition_before": string | null,"created_at": string,"event_type": string,"id": number,"item_id": string,"organization_id": string,"quantity_after": number | null,"quantity_before": number | null
@@ -1260,6 +1286,9 @@ isOneToOne: false
                            },
 "has_permission":
 { Args: { "org": string,"perm": string }; Returns: boolean
+                           },
+"import_residents":
+{ Args: { "p_building": string,"p_key": string,"p_rows": Json }; Returns: number
                            },
 "is_org_owner":
 { Args: { "org": string }; Returns: boolean

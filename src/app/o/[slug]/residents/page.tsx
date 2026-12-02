@@ -67,9 +67,12 @@ export default async function ResidentsPage({
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Residents</h1>
         {canManage ? (
-          <Link href={`/o/${slug}/residents/new`} className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
-            + Add resident
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href={`/o/${slug}/residents/import`} className="text-sm text-blue-700 underline">Import from CSV</Link>
+            <Link href={`/o/${slug}/residents/new`} className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
+              + Add resident
+            </Link>
+          </div>
         ) : null}
       </div>
 
