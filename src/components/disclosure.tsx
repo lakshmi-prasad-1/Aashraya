@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 /**
@@ -9,13 +9,17 @@ import type { ReactNode } from "react";
  */
 export function Disclosure({ title, hint, defaultOpen = false, children }: { title: string; hint?: string; defaultOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white shadow-card">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left">
-        <span className="text-base font-semibold">{title}</span>
-        <span className="text-sm font-medium text-blue-700">{open ? "Hide" : hint ?? "Show"}</span>
+    <section className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-card">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={contentId} className="flex min-h-14 w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-zinc-50 sm:px-6">
+        <span className="font-display text-lg font-medium text-zinc-900">{title}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold text-blue-700">
+          {open ? "Hide" : hint ?? "Show"}
+          <span aria-hidden="true" className={`text-lg transition-transform duration-200 ${open ? "rotate-45" : ""}`}>+</span>
+        </span>
       </button>
-      {open ? <div className="border-t border-zinc-100 p-5">{children}</div> : null}
+      <div id={contentId} hidden={!open} className="border-t border-zinc-100 p-5 sm:p-6">{open ? children : null}</div>
     </section>
   );
 }

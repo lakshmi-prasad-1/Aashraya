@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, todayIn } from "@/lib/format";
 import { REPORTS } from "@/features/reports/reports";
 import { readReportParams, type RawReportParams } from "@/features/reports/params";
+import { PageHeader } from "@/components/kit";
 
 const PREVIEW_ROWS = 100;
 
@@ -52,31 +53,30 @@ export default async function ReportsPage({
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
-      <p className="text-sm text-zinc-500">Pick a report, check it on screen, then download it as a spreadsheet (CSV opens in Excel and Google Sheets).</p>
+      <PageHeader title="Reports" subtitle="Pick a report, check it on screen, then download it as a spreadsheet (CSV opens in Excel and Google Sheets)." />
 
-      <form className="mt-4 flex flex-wrap items-end gap-3 text-sm">
+      <form className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-card sm:p-5">
         {selected ? <input type="hidden" name="report" value={selected.key} /> : null}
-        <label className="block"><span className="mb-1 block text-xs text-zinc-500">From</span>
-          <input type="date" name="from" defaultValue={p.from} className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5" /></label>
-        <label className="block"><span className="mb-1 block text-xs text-zinc-500">To</span>
-          <input type="date" name="to" defaultValue={p.to} className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5" /></label>
-        <label className="block"><span className="mb-1 block text-xs text-zinc-500">Building</span>
-          <select name="building" defaultValue={p.building ?? ""} className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5">
+        <label className="block"><span className="mb-2 block text-xs font-semibold text-zinc-600">From</span>
+          <input type="date" name="from" defaultValue={p.from} className="border bg-white px-3 py-2.5" /></label>
+        <label className="block"><span className="mb-2 block text-xs font-semibold text-zinc-600">To</span>
+          <input type="date" name="to" defaultValue={p.to} className="border bg-white px-3 py-2.5" /></label>
+        <label className="block"><span className="mb-2 block text-xs font-semibold text-zinc-600">Building</span>
+          <select name="building" defaultValue={p.building ?? ""} className="border bg-white px-3 py-2.5">
             <option value="">All buildings</option>
             {(buildings ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select></label>
-        <button className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 hover:bg-zinc-50">Apply</button>
+        <button className="min-h-11 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm hover:border-zinc-400 hover:bg-zinc-50">Apply filters</button>
       </form>
 
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {allowed.map((r) => (
-          <li key={r.key} className={`rounded-lg border bg-white p-4 ${selected?.key === r.key ? "border-blue-500" : "border-zinc-200"}`}>
-            <div className="font-medium">{r.title}</div>
-            <p className="mt-0.5 text-sm text-zinc-500">{r.description}{r.usesRange ? "" : " (shows the situation today; the dates above do not apply)"}</p>
-            <div className="mt-3 flex gap-4 text-sm">
-              <Link href={`/o/${slug}/reports?${query(r.key)}`} className="text-blue-700 underline">View</Link>
-              <a href={`/o/${slug}/reports/export?${query(r.key)}`} className="text-blue-700 underline">Download CSV</a>
+          <li key={r.key} className={`rounded-2xl border bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-px hover:shadow-pop ${selected?.key === r.key ? "border-blue-400 ring-2 ring-blue-100" : "border-zinc-200/90"}`}>
+            <div className="font-display text-lg font-medium text-zinc-900">{r.title}</div>
+            <p className="mt-1 text-sm leading-6 text-zinc-500">{r.description}{r.usesRange ? "" : " (shows the situation today; the dates above do not apply)"}</p>
+            <div className="mt-4 flex flex-wrap gap-2 text-sm">
+              <Link href={`/o/${slug}/reports?${query(r.key)}`} className="inline-flex min-h-10 items-center rounded-xl bg-blue-50 px-3.5 font-semibold text-blue-800 transition-colors hover:bg-blue-100">View report</Link>
+              <a href={`/o/${slug}/reports/export?${query(r.key)}`} className="inline-flex min-h-10 items-center rounded-xl border border-zinc-200 px-3.5 font-semibold text-zinc-700 transition-colors hover:bg-zinc-50">Download CSV</a>
             </div>
           </li>
         ))}
@@ -84,7 +84,7 @@ export default async function ReportsPage({
 
       {selected ? (
         <section className="mt-6" aria-label={selected.title}>
-          <h2 className="text-lg font-semibold">{selected.title}</h2>
+          <h2 className="font-display text-2xl font-medium tracking-tight">{selected.title}</h2>
           {failed ? (
             <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Could not build this report. Please try again.</p>
           ) : result ? (
@@ -93,10 +93,10 @@ export default async function ReportsPage({
               {result.rows.length === 0 ? (
                 <p className="mt-3 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-600">Nothing to show for these filters.</p>
               ) : (
-                <div className="mt-3 overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-card">
+                <div className="mt-4 overflow-x-auto rounded-2xl border border-zinc-200/90 bg-white shadow-card">
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
-                      <tr>{result.columns.map((c) => <th key={c} className="whitespace-nowrap px-3 py-2">{c}</th>)}</tr>
+                      <tr>{result.columns.map((c) => <th scope="col" key={c} className="whitespace-nowrap px-3 py-3">{c}</th>)}</tr>
                     </thead>
                     <tbody>
                       {result.rows.slice(0, PREVIEW_ROWS).map((row, i) => (

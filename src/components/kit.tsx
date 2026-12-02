@@ -2,26 +2,26 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 
-/** White surface used for every panel. */
+/** Elevated surface used for panels and grouped content. */
 export function Card({ children, className = "", padded = true }: { children: ReactNode; className?: string; padded?: boolean }) {
-  return <section className={`rounded-xl border border-zinc-200 bg-white shadow-card ${padded ? "p-4 sm:p-5" : ""} ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-zinc-200/90 bg-white shadow-card ${padded ? "p-5 sm:p-6" : ""} ${className}`}>{children}</section>;
 }
 
 /** Page title row: title, optional subtitle and actions (buttons) aligned right. */
 export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
   return (
-    <div className="mb-6">
+    <div className="mb-7 border-b border-zinc-200/80 pb-5 sm:mb-8 sm:pb-6">
       {back ? (
-        <Link href={back.href} className="mb-2 inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-blue-700">
+        <Link href={back.href} className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-zinc-500 transition-colors hover:text-blue-700">
           <Icon name="arrowLeft" className="h-4 w-4" />{back.label}
         </Link>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[1.7rem]">{title}</h1>
-          {subtitle ? <p className="mt-1 text-sm text-zinc-500">{subtitle}</p> : null}
+          <h1 className="font-display text-[2rem] font-medium leading-tight tracking-[-0.035em] text-zinc-900 sm:text-[2.4rem]">{title}</h1>
+          {subtitle ? <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500 sm:text-[0.95rem]">{subtitle}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">{actions}</div> : null}
       </div>
     </div>
   );
@@ -30,8 +30,8 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
 export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="mb-3 mt-8 first:mt-0">
-      <h2 className="text-base font-semibold text-zinc-900">{children}</h2>
-      {hint ? <p className="mt-0.5 text-sm text-zinc-500">{hint}</p> : null}
+      <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">{children}</h2>
+      {hint ? <p className="mt-1 text-sm leading-6 text-zinc-500">{hint}</p> : null}
     </div>
   );
 }
@@ -53,37 +53,37 @@ const statTone = { default: "text-zinc-900", good: "text-emerald-700", bad: "tex
 
 export function StatCard({ label, value, note, icon, tone = "default" }: { label: string; value: ReactNode; note?: ReactNode; icon?: IconName; tone?: keyof typeof statTone }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
+    <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 shadow-card transition-shadow hover:shadow-pop sm:p-5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</span>
-        {icon ? <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name={icon} className="h-4 w-4" /></span> : null}
+        <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-zinc-500">{label}</span>
+        {icon ? <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-blue-100"><Icon name={icon} className="h-[18px] w-[18px]" /></span> : null}
       </div>
-      <div className={`mt-2 text-2xl font-semibold tracking-tight ${statTone[tone]}`}>{value}</div>
-      {note ? <p className="mt-1 text-xs leading-snug text-zinc-500">{note}</p> : null}
+      <div className={`mt-3 break-words font-display text-[1.7rem] font-medium leading-tight tracking-tight sm:text-[2rem] ${statTone[tone]}`}>{value}</div>
+      {note ? <p className="mt-2 text-xs leading-relaxed text-zinc-500">{note}</p> : null}
     </div>
   );
 }
 
 export function EmptyState({ icon = "info", title, children, action }: { icon?: IconName; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-12 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600"><Icon name={icon} className="h-6 w-6" /></span>
-      <h3 className="mt-4 text-base font-semibold text-zinc-900">{title}</h3>
-      {children ? <p className="mt-1 max-w-sm text-sm text-zinc-500">{children}</p> : null}
-      {action ? <div className="mt-5">{action}</div> : null}
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-zinc-300 bg-white/80 px-6 py-14 text-center shadow-card">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100"><Icon name={icon} className="h-6 w-6" /></span>
+      <h3 className="mt-5 font-display text-xl font-medium text-zinc-900">{title}</h3>
+      {children ? <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-500">{children}</p> : null}
+      {action ? <div className="mt-6">{action}</div> : null}
     </div>
   );
 }
 
 const btn = {
-  primary: "bg-blue-600 text-white shadow-sm hover:bg-blue-700",
-  secondary: "border border-zinc-300 bg-white text-zinc-800 shadow-sm hover:bg-zinc-50",
+  primary: "bg-blue-700 text-white shadow-sm shadow-blue-900/10 hover:bg-blue-800",
+  secondary: "border border-zinc-300 bg-white text-zinc-800 shadow-sm hover:border-zinc-400 hover:bg-zinc-50",
   ghost: "text-blue-700 hover:bg-blue-50",
 } as const;
 
 export function ButtonLink({ href, children, variant = "primary", icon }: { href: string; children: ReactNode; variant?: keyof typeof btn; icon?: IconName }) {
   return (
-    <Link href={href} className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${btn[variant]}`}>
+    <Link href={href} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 hover:-translate-y-px ${btn[variant]}`}>
       {icon ? <Icon name={icon} className="h-4 w-4" /> : null}{children}
     </Link>
   );
@@ -91,7 +91,7 @@ export function ButtonLink({ href, children, variant = "primary", icon }: { href
 
 /** Table wrapper: horizontal scroll on narrow screens, rounded border, quiet header. */
 export function TableCard({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-card">{children}</div>;
+  return <div className="overflow-x-auto rounded-2xl border border-zinc-200/90 bg-white shadow-card">{children}</div>;
 }
-export const th = "px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500";
+export const th = "bg-zinc-50/80 px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-zinc-500";
 export const td = "px-4 py-3";

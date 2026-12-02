@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatTimestamp } from "@/lib/format";
 import { loadReceipt } from "@/features/fees/receipt-data";
 import { buildReceiptPdf } from "@/lib/pdf/receipt";
 
@@ -37,7 +37,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     totalText: money(Number(p.amount)),
     note: p.note,
     receivedBy: r.receivedBy,
-    reversedText: p.reversed_at ? `REVERSED on ${formatDate(p.reversed_at)}: ${p.reverse_reason}. This receipt is no longer valid.` : null,
+    reversedText: p.reversed_at ? `REVERSED on ${formatTimestamp(p.reversed_at, org.timezone)}: ${p.reverse_reason}. This receipt is no longer valid.` : null,
   });
 
   return new Response(Buffer.from(bytes), {

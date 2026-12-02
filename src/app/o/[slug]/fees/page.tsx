@@ -8,8 +8,6 @@ import { archiveFeePlan, createFeePlan } from "@/features/fees/actions";
 import { redirect } from "next/navigation";
 import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-
 export default async function FeesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, can } = await getOrgContext(slug);
@@ -20,38 +18,28 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
   const monthStart = `${today.slice(0, 7)}-01`;
   const cur = org.currency;
 
-  const [duesRes, paymentsRes, residentsRes, plansRes, buildingsRes, creditRes] = await Promise.all([
-    supabase.from("due_balances").select("resident_id, due_date, outstanding").eq("organization_id", org.id).gt("outstanding", 0).order("due_date").limit(5000),
-    supabase.from("payments").select("amount").eq("organization_id", org.id).is("reversed_at", null).gte("paid_on", monthStart).limit(10000),
-    supabase.from("residents").select("id, full_name, code, building_id, phone").eq("organization_id", org.id).limit(5000),
+  // Totals are computed in the database: the API returns at most 1000 rows, so adding up rows here was wrong for a bigger PG.
+  const [overviewRes, plansRes, buildingsRes] = await Promise.all([
+    supabase.rpc("fees_overview", { p_org: org.id, p_today: today, p_month_start: monthStart }),
     supabase.from("fee_plans").select("id, name, amount, period_months, service, building_id").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
-    supabase.from("resident_balances").select("credit").eq("organization_id", org.id).gt("credit", 0).limit(5000),
   ]);
-
-  const dues = duesRes.data ?? [];
-  const totalOutstanding = dues.reduce((s, d) => s + Number(d.outstanding), 0);
-  const overdue = dues.filter((d) => d.due_date < today);
-  const overdueTotal = overdue.reduce((s, d) => s + Number(d.outstanding), 0);
-  const collected = (paymentsRes.data ?? []).reduce((s, p) => s + Number(p.amount), 0);
-  const credit = (creditRes.data ?? []).reduce((s, c) => s + Number(c.credit), 0);
-
-  const buckets = { "1-30 days": 0, "31-60 days": 0, "60+ days": 0 };
-  for (const d of overdue) {
-    const age = daysBetween(d.due_date, today);
-    buckets[age <= 30 ? "1-30 days" : age <= 60 ? "31-60 days" : "60+ days"] += Number(d.outstanding);
+  if (overviewRes.error || !overviewRes.data) {
+    return <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load the fee overview. Please refresh.</p>;
   }
+  type Top = { resident_id: string; name: string; code: string | null; phone: string | null; building_id: string; building: string; oldest: string; overdue: number; owed: number };
+  const ov = overviewRes.data as unknown as {
+    outstanding: number; overdue: number; upcoming: number; d0_30: number; d31_60: number; d61_plus: number;
+    overdue_residents: number; collected_month: number; credit_held: number; top: Top[];
+  };
 
-  const resident = new Map((residentsRes.data ?? []).map((r) => [r.id, r]));
-  const perResident = new Map<string, { owed: number; overdue: number; oldest: string }>();
-  for (const d of dues) {
-    const cur2 = perResident.get(d.resident_id) ?? { owed: 0, overdue: 0, oldest: d.due_date };
-    cur2.owed += Number(d.outstanding);
-    if (d.due_date < today) cur2.overdue += Number(d.outstanding);
-    if (d.due_date < cur2.oldest) cur2.oldest = d.due_date;
-    perResident.set(d.resident_id, cur2);
-  }
-  const ranked = [...perResident.entries()].filter(([, v]) => v.overdue > 0).sort((a, b) => b[1].overdue - a[1].overdue).slice(0, 50);
+  const totalOutstanding = Number(ov.outstanding);
+  const overdueTotal = Number(ov.overdue);
+  const collected = Number(ov.collected_month);
+  const credit = Number(ov.credit_held);
+  const buckets = { "1-30 days": Number(ov.d0_30), "31-60 days": Number(ov.d31_60), "60+ days": Number(ov.d61_plus) };
+  const resident = new Map(ov.top.map((r) => [r.resident_id, { full_name: r.name, code: r.code, building_id: r.building_id, phone: r.phone }]));
+  const ranked: [string, { owed: number; overdue: number; oldest: string }][] = ov.top.map((r) => [r.resident_id, { owed: Number(r.owed), overdue: Number(r.overdue), oldest: r.oldest }]);
   const buildingName = new Map((buildingsRes.data ?? []).map((b) => [b.id, b.name]));
 
   return (
@@ -59,17 +47,17 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
       <PageHeader title="Fees" subtitle="What is owed, who to follow up with, and the fee plans you can assign." />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="rupee" label="Collected this month" value={formatMoney(collected, cur)} tone="good" />
-        <StatCard icon="receipt" label="Total outstanding" value={formatMoney(totalOutstanding, cur)} />
-        <StatCard icon="alert" label="Overdue" value={formatMoney(overdueTotal, cur)} tone={overdueTotal > 0 ? "bad" : "default"} />
+        <StatCard icon="receipt" label="Total outstanding" value={formatMoney(totalOutstanding, cur)} note={`Includes ${formatMoney(Number(ov.upcoming), cur)} not yet due`} />
+        <StatCard icon="alert" label="Overdue" value={formatMoney(overdueTotal, cur)} tone={overdueTotal > 0 ? "bad" : "default"} note={`${ov.overdue_residents} resident${ov.overdue_residents === 1 ? "" : "s"}`} />
         <StatCard icon="wallet" label="Advance credit held" value={formatMoney(credit, cur)} />
       </div>
       <p className="mt-2 text-xs text-zinc-500">Deposits are tracked separately and are never counted as fee income.</p>
 
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
+      <section className="mt-7 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card sm:p-6">
         <h2 className="text-base font-semibold">Overdue by age</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {Object.entries(buckets).map(([k, v], i) => (
-            <div key={k} className="rounded-lg bg-zinc-50 px-4 py-3">
+            <div key={k} className="rounded-xl border border-zinc-200/70 bg-zinc-50 px-4 py-3.5">
               <div className="flex items-center gap-2 text-xs text-zinc-500"><span className={`h-2.5 w-2.5 rounded-sm ${["bg-amber-400", "bg-orange-500", "bg-red-600"][i]}`} />{k}</div>
               <div className="mt-1 text-lg font-semibold">{formatMoney(v, cur)}</div>
             </div>
@@ -77,8 +65,9 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
-        <h2 className="mb-2 text-base font-semibold">Who to follow up with</h2>
+      <section className="mt-6 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card sm:p-6">
+        <h2 className="text-base font-semibold">Who to follow up with</h2>
+        <p className="mb-2 text-xs text-zinc-500">The 50 residents with the most overdue.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
@@ -111,7 +100,7 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
         </div>
       </section>
 
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+      <section className="mt-6 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card sm:p-6">
         <h2 className="text-base font-semibold">Fee plans</h2>
         <p className="mb-2 text-sm text-zinc-600">Templates you assign to residents. Changing a plan later never changes fees already assigned.</p>
         <ul className="divide-y divide-zinc-100">

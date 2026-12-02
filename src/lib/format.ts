@@ -68,3 +68,17 @@ export function parseDay(value: string | undefined, fallback: string): string {
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value ? (value as string) : fallback;
 }
+
+/**
+ * Dates that come from a timestamp (when something was created, reversed...) must be shown in the organization's time
+ * zone. Cutting the ISO text gives the UTC date, which is the wrong day for the first 5½ hours after midnight in India.
+ */
+export function formatTimestamp(value: string | null | undefined, timeZone = "Asia/Kolkata", withTime = false): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-IN", {
+    timeZone, day: "2-digit", month: "short", year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+}

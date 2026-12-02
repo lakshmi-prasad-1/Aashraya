@@ -5,7 +5,7 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { addInventoryItem, archiveInventoryItem, updateInventoryItem } from "@/features/inventory/actions";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatTimestamp } from "@/lib/format";
 
 const CONDITION_LABEL: Record<string, string> = {
   good: "Good", working: "Working", needs_repair: "Needs repair", damaged: "Damaged", missing: "Missing",
@@ -147,7 +147,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ slug
                       <ul className="mt-1 space-y-0.5">
                         {history.map((e, idx) => (
                           <li key={idx}>
-                            {formatDate(e.created_at)} · {EVENT_LABEL[e.event_type]}
+                            {formatTimestamp(e.created_at, org.timezone)} · {EVENT_LABEL[e.event_type]}
                             {e.event_type === "quantity_changed" ? `: ${e.quantity_before} → ${e.quantity_after}` : ""}
                             {e.event_type === "condition_changed" ? `: ${CONDITION_LABEL[e.condition_before ?? ""]} → ${CONDITION_LABEL[e.condition_after ?? ""]}` : ""}
                           </li>

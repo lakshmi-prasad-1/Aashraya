@@ -2,12 +2,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatMoney, formatTimestamp } from "@/lib/format";
 import { Badge, Card, PageHeader, SectionTitle } from "@/components/kit";
 import { CATEGORIES, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "@/features/complaints/constants";
 import { AssignForm, CommentForm, CostForm, PhotoForm, StatusForm } from "./complaint-forms";
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default async function ComplaintPage({ params }: { params: Promise<{ slug: string; complaintId: string }> }) {
   const { slug, complaintId } = await params;
@@ -52,7 +51,7 @@ export default async function ComplaintPage({ params }: { params: Promise<{ slug
       <PageHeader
         back={{ href: `/o/${slug}/complaints`, label: "Complaints" }}
         title={c.title}
-        subtitle={<>{c.complaint_no} · {building.data?.name} · {cat} · raised {formatDate(c.created_at)}{c.raised_via === "resident" ? " by the resident" : ""}</>}
+        subtitle={<>{c.complaint_no} · {building.data?.name} · {cat} · raised {formatTimestamp(c.created_at, org.timezone)}{c.raised_via === "resident" ? " by the resident" : ""}</>}
         actions={<><Badge tone={PRIORITY_TONE[c.priority]}>{c.priority[0].toUpperCase() + c.priority.slice(1)} priority</Badge><Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge></>}
       />
 
@@ -81,7 +80,7 @@ export default async function ComplaintPage({ params }: { params: Promise<{ slug
                   <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-500 ring-1 ring-blue-200" />
                   <div className="text-sm font-medium text-zinc-900">{describe(e)}</div>
                   {e.note ? <p className="mt-0.5 whitespace-pre-wrap text-sm text-zinc-600">{e.note}</p> : null}
-                  <div className="mt-0.5 text-xs text-zinc-400">{when(e.created_at)} · {e.actor ? actorName.get(e.actor) ?? (c.raised_via === "resident" ? "The resident" : "Someone") : "System"}</div>
+                  <div className="mt-0.5 text-xs text-zinc-400">{formatTimestamp(e.created_at, org.timezone, true)} · {e.actor ? actorName.get(e.actor) ?? (c.raised_via === "resident" ? "The resident" : "Someone") : "System"}</div>
                 </li>
               ))}
             </ol>

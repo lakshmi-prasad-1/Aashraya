@@ -24,7 +24,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
   if (!(await can("members.manage"))) redirect(`/o/${slug}`);
   const supabase = await createClient();
 
-  const [membersRes, buildingsRes, accessRes] = await Promise.all([
+  const [membersRes, buildingsRes, accessRes, rolesRes] = await Promise.all([
     supabase
       .from("org_members")
       .select("id, status, profile_id, profiles(login_id, full_name, phone), roles(name, is_owner)")
@@ -32,6 +32,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
       .order("created_at"),
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("building_access").select("member_id, building_id").eq("organization_id", org.id),
+    supabase.from("roles").select("id, name, is_owner").eq("organization_id", org.id).order("is_owner", { ascending: false }).order("name"),
   ]);
   const members = membersRes.data ?? [];
   const buildings = buildingsRes.data ?? [];
@@ -100,9 +101,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
         <ActionForm action={addTeamMember} hidden={{ slug }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <Select label="Role" name="role" defaultValue="Manager">
-              <option>Manager</option>
-              <option>Staff</option>
-              <option>Owner</option>
+              {(rolesRes.data ?? []).map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
             </Select>
             <Field label="Full name" name="fullName" required />
             <Field label="Phone (optional)" name="phone" inputMode="tel" />

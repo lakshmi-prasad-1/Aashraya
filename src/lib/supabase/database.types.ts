@@ -1296,6 +1296,26 @@ isOneToOne: false
       referencedColumns: ["organization_id","id"]
     }
                   ]
+                },"building_occupancy": {
+                  Row: {
+                    "building_id": string,"occupied_beds": number | null,"organization_id": string,"usable_beds": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "beds_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
                 },"building_stats": {
                   Row: {
                     "beds": number | null,"building_id": string,"floors": number | null,"organization_id": string,"rooms": number | null,"usable_beds": number | null
@@ -1512,6 +1532,9 @@ isOneToOne: false
 "create_complaint":
 { Args: { "p_area"?: string,"p_building": string,"p_category": string,"p_description": string,"p_priority": string,"p_resident"?: string,"p_room"?: string,"p_title": string }; Returns: string
                            },
+"create_custom_role":
+{ Args: { "p_keys": (string)[],"p_name": string,"p_org": string }; Returns: string
+                           },
 "create_monthly_recurring_expenses":
 { Args: { "p_month": string,"p_org": string }; Returns: number
                            },
@@ -1520,6 +1543,12 @@ isOneToOne: false
                            },
 "dashboard_summary":
 { Args: { "p_building": string,"p_from": string,"p_org": string,"p_to": string,"p_today": string }; Returns: Json
+                           },
+"delete_custom_role":
+{ Args: { "p_role": string }; Returns: undefined
+                           },
+"fees_overview":
+{ Args: { "p_month_start": string,"p_org": string,"p_today": string }; Returns: Json
                            },
 "generate_overdue_notifications":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -1540,7 +1569,7 @@ isOneToOne: false
 { Args: { "p_login": string }; Returns: string
                            },
 "login_record_failure":
-{ Args: { "p_login": string }; Returns: string
+{ Args: { "p_login": string,"p_max"?: number,"p_minutes"?: number }; Returns: string
                            },
 "login_record_success":
 { Args: { "p_login": string }; Returns: undefined
@@ -1587,6 +1616,11 @@ isOneToOne: false
 "reverse_salary":
 { Args: { "p_reason": string,"p_salary": string }; Returns: undefined
                            },
+"search_residents":
+{ Args: { "p_building"?: string,"p_limit"?: number,"p_offset"?: number,"p_org": string,"p_query"?: string,"p_status"?: string,"p_today"?: string }; Returns: {
+              "bed_label": string,"building_id": string,"code": string,"full_name": string,"id": string,"join_date": string,"left_on": string,"overdue": number,"phone": string,"resident_type_id": string,"room_label": string,"status": string,"total_count": number,"upcoming": number
+            }[]
+                           },
 "seed_default_catalog":
 { Args: { "p_org": string }; Returns: undefined
                            },
@@ -1604,6 +1638,9 @@ isOneToOne: false
                            },
 "set_member_buildings":
 { Args: { "p_buildings": (string)[],"p_member": string }; Returns: undefined
+                           },
+"set_role_permissions":
+{ Args: { "p_keys": (string)[],"p_role": string }; Returns: undefined
                            },
 "transfer_bed":
 { Args: { "p_date": string,"p_new_bed": string,"p_resident": string }; Returns: string

@@ -1,7 +1,7 @@
 type Point = { month: string; collected: number; spent: number };
 
-const BLUE = "#257de0"; // collected  (validated categorical slot 1)
-const ORANGE = "#f47230"; // spent     (validated categorical slot 2)
+const COLLECTED = "#41694d";
+const SPENT = "#bd744b";
 
 function compact(n: number) {
   if (n >= 1e7) return `${+(n / 1e7).toFixed(1)}Cr`;
@@ -28,8 +28,8 @@ export function MoneyChart(props: { data: Point[]; showCollected: boolean; forma
   return (
     <figure>
       <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-zinc-600">
-        {props.showCollected ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: BLUE }} />Collected</span> : null}
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: ORANGE }} />Spent</span>
+        {props.showCollected ? <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLLECTED }} />Collected</span> : null}
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: SPENT }} />Spent</span>
       </div>
       <div className="sm:hidden"><Bars {...props} W={330} H={220} L={34} /></div>
       <div className="hidden sm:block"><Bars {...props} W={640} H={250} L={44} /></div>
@@ -75,8 +75,8 @@ function Bars({ data, showCollected, format, W, H, L }: { data: Point[]; showCol
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Money collected and spent in each of the last six months" className="h-auto w-full">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={t === 0 ? 1.25 : 1} strokeDasharray={t === 0 ? undefined : "3 4"} />
-            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#64748b">{compact(t)}</text>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e8e4d8" strokeWidth={t === 0 ? 1.25 : 1} strokeDasharray={t === 0 ? undefined : "3 4"} />
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#716b60">{compact(t)}</text>
           </g>
         ))}
         {data.map((d, i) => {
@@ -85,9 +85,9 @@ function Bars({ data, showCollected, format, W, H, L }: { data: Point[]; showCol
           const x2 = showCollected ? cx + 1 : cx - bw / 2;
           return (
             <g key={d.month}>
-              {showCollected ? bar(x1, d.collected, BLUE, `${monthShort(d.month)}: collected ${format(d.collected)}`) : null}
-              {bar(x2, d.spent, ORANGE, `${monthShort(d.month)}: spent ${format(d.spent)}`)}
-              <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="#64748b">{monthShort(d.month)}</text>
+              {showCollected ? bar(x1, d.collected, COLLECTED, `${monthShort(d.month)}: collected ${format(d.collected)}`) : null}
+              {bar(x2, d.spent, SPENT, `${monthShort(d.month)}: spent ${format(d.spent)}`)}
+              <text x={cx} y={H - 8} textAnchor="middle" fontSize="11" fill="#716b60">{monthShort(d.month)}</text>
             </g>
           );
         })}

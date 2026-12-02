@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/format";
+import { formatTimestamp } from "@/lib/format";
 import { Badge, Card, EmptyState, PageHeader, TableCard } from "@/components/kit";
 import { CATEGORIES, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE } from "@/features/complaints/constants";
 import { NewComplaintForm } from "./new-form";
@@ -47,7 +47,7 @@ export default async function ComplaintsPage({ params, searchParams }: { params:
     if (buildingFilter) p.set("building", buildingFilter);
     return (
       <Link key={value} href={`/o/${slug}/complaints${p.size ? `?${p}` : ""}`} aria-current={view === value ? "true" : undefined}
-        className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${view === value ? "bg-white text-blue-700 shadow-sm" : "text-zinc-600 hover:text-zinc-900"}`}>{label}</Link>
+        className={`inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${view === value ? "bg-white text-blue-800 shadow-sm ring-1 ring-zinc-200/80" : "text-zinc-600 hover:text-zinc-900"}`}>{label}</Link>
     );
   };
 
@@ -65,12 +65,12 @@ export default async function ComplaintsPage({ params, searchParams }: { params:
 
       <form className="mb-4 flex flex-wrap items-center gap-2">
         {view !== "active" ? <input type="hidden" name="status" value={view} /> : null}
-        <select name="building" defaultValue={buildingFilter} aria-label="Building" className="border bg-white px-2.5 py-2.5 text-base shadow-sm sm:text-sm">
+        <select name="building" defaultValue={buildingFilter} aria-label="Filter complaints by building" className="border bg-white px-2.5 py-2.5 text-base shadow-sm sm:text-sm">
           <option value="">All buildings</option>
           {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <button className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium shadow-sm hover:bg-zinc-50">Filter</button>
-        <div className="ml-auto flex gap-1 rounded-xl bg-zinc-100 p-1">{tab("active", "Open")}{tab("done", "Resolved")}{tab("all", "All")}</div>
+        <button className="min-h-11 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold shadow-sm hover:border-zinc-400 hover:bg-zinc-50">Filter</button>
+        <div className="flex gap-1 rounded-xl bg-zinc-100 p-1 sm:ml-auto" role="group" aria-label="Complaint status">{tab("active", "Open")}{tab("done", "Resolved")}{tab("all", "All")}</div>
       </form>
 
       {complaints.length === 0 ? (
@@ -81,11 +81,11 @@ export default async function ComplaintsPage({ params, searchParams }: { params:
         <TableCard>
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
-              <tr><th className="px-4 py-3 font-semibold">Complaint</th><th className="hidden px-4 py-3 font-semibold md:table-cell">Where / who</th><th className="px-4 py-3 font-semibold">Status</th><th className="hidden px-4 py-3 font-semibold sm:table-cell">Assigned</th><th className="hidden px-4 py-3 font-semibold sm:table-cell">Raised</th></tr>
+              <tr><th scope="col" className="px-4 py-3 font-semibold">Complaint</th><th scope="col" className="hidden px-4 py-3 font-semibold md:table-cell">Where / who</th><th scope="col" className="px-4 py-3 font-semibold">Status</th><th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">Assigned</th><th scope="col" className="hidden px-4 py-3 font-semibold sm:table-cell">Raised</th></tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {complaints.map((c) => (
-                <tr key={c.id} className="hover:bg-zinc-50">
+                <tr key={c.id} className="transition-colors hover:bg-zinc-50">
                   <td className="px-4 py-3">
                     <Link href={`/o/${slug}/complaints/${c.id}`} className="font-medium text-zinc-900 hover:text-blue-700 hover:underline">{c.title}</Link>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
@@ -97,7 +97,7 @@ export default async function ComplaintsPage({ params, searchParams }: { params:
                   <td className="hidden px-4 py-3 text-zinc-600 md:table-cell">{bName.get(c.building_id)}{c.resident_id ? <div className="text-xs text-zinc-500">{rName.get(c.resident_id)}</div> : <div className="text-xs text-zinc-400">Common area</div>}</td>
                   <td className="px-4 py-3"><Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge></td>
                   <td className="hidden px-4 py-3 text-zinc-600 sm:table-cell">{c.assigned_staff_id ? sName.get(c.assigned_staff_id) : <span className="text-zinc-400">–</span>}</td>
-                  <td className="hidden px-4 py-3 text-zinc-600 sm:table-cell">{formatDate(c.created_at)}</td>
+                  <td className="hidden px-4 py-3 text-zinc-600 sm:table-cell">{formatTimestamp(c.created_at, org.timezone)}</td>
                 </tr>
               ))}
             </tbody>

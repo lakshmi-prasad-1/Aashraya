@@ -1,44 +1,42 @@
 @import "tailwindcss";
 
-/*
-  PG Manager design tokens.
-  Pages were written with Tailwind's `zinc` (neutrals) and `blue` (links / accents) names. Redefining those two
-  scales here re-themes the whole app at once: neutrals become a cool slate and blue becomes the brand indigo.
-*/
+/* Warm mineral neutrals and a deep botanical green re-theme the existing utility classes consistently. */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
 
-  --color-zinc-50: #f8fafc;
-  --color-zinc-100: #f1f5f9;
-  --color-zinc-200: #e2e8f0;
-  --color-zinc-300: #cbd5e1;
-  --color-zinc-400: #94a3b8;
-  --color-zinc-500: #64748b;
-  --color-zinc-600: #475569;
-  --color-zinc-700: #334155;
-  --color-zinc-800: #1e293b;
-  --color-zinc-900: #0f172a;
-  --color-zinc-950: #020617;
+  --color-zinc-50: #fbfaf6;
+  --color-zinc-100: #f3f1e9;
+  --color-zinc-200: #e8e4d8;
+  --color-zinc-300: #d7d1c3;
+  --color-zinc-400: #777064;
+  --color-zinc-500: #6d675c;
+  --color-zinc-600: #5d594f;
+  --color-zinc-700: #48483f;
+  --color-zinc-800: #303b33;
+  --color-zinc-900: #1d2c24;
+  --color-zinc-950: #14221b;
 
-  --color-blue-50: #eef2ff;
-  --color-blue-100: #e0e7ff;
-  --color-blue-200: #c7d2fe;
-  --color-blue-300: #a5b4fc;
-  --color-blue-400: #818cf8;
-  --color-blue-500: #6366f1;
-  --color-blue-600: #4f46e5;
-  --color-blue-700: #4338ca;
-  --color-blue-800: #3730a3;
-  --color-blue-900: #312e81;
+  --color-blue-50: #eff4ec;
+  --color-blue-100: #e1eadb;
+  --color-blue-200: #c5d8bb;
+  --color-blue-300: #a5c392;
+  --color-blue-400: #7da477;
+  --color-blue-500: #5d835f;
+  --color-blue-600: #41694d;
+  --color-blue-700: #34563f;
+  --color-blue-800: #294435;
+  --color-blue-900: #20372c;
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
-  --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.25);
+  --shadow-card: 0 1px 2px rgb(38 43 32 / 0.035), 0 8px 24px -16px rgb(38 43 32 / 0.18);
+  --shadow-pop: 0 20px 50px -22px rgb(27 43 33 / 0.3);
 }
 
 :root {
   color-scheme: light;
-  --background: #f6f7fb;
-  --foreground: #0f172a;
+  --background: #f7f6f1;
+  --foreground: #1d2c24;
+  --focus-ring: #527b58;
 }
 
 html {
@@ -46,32 +44,40 @@ html {
 }
 
 body {
+  min-height: 100vh;
   background: var(--background);
+  background-image: radial-gradient(ellipse at 85% 0%, rgb(226 232 215 / 0.28), transparent 34rem);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
 @layer base {
-  /* Every text-like control gets the same shape and focus ring, so forms look consistent without per-page classes. */
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
   select,
   textarea {
-    border-radius: 0.625rem;
+    min-height: 2.75rem;
+    border-radius: 0.75rem;
     border-color: var(--color-zinc-300);
     background-color: #fff;
-    transition: border-color 120ms, box-shadow 120ms;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
   }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):focus,
   select:focus,
   textarea:focus {
     outline: none;
-    border-color: var(--color-blue-500);
-    box-shadow: 0 0 0 3px rgb(99 102 241 / 0.18);
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px rgb(65 105 77 / 0.16);
   }
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: var(--color-blue-600);
+    accent-color: var(--color-blue-700);
   }
   button,
   a[href] {
@@ -80,12 +86,17 @@ body {
   button:focus-visible,
   a:focus-visible,
   summary:focus-visible {
-    outline: 2px solid var(--color-blue-500);
-    outline-offset: 2px;
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
     border-radius: 0.375rem;
   }
   button:disabled {
     cursor: not-allowed;
+  }
+  button:not(:disabled) {
+    transition-property: color, background-color, border-color, box-shadow, transform;
+    transition-duration: 160ms;
+    transition-timing-function: ease;
   }
   table {
     border-collapse: collapse;
@@ -106,5 +117,19 @@ body {
   }
   ::selection {
     background: var(--color-blue-200);
+    color: var(--color-zinc-900);
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

@@ -3,7 +3,7 @@ import { requirePlatformAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/kit";
 import { Icon } from "@/components/icons";
-import { formatDate } from "@/lib/format";
+import { formatTimestamp } from "@/lib/format";
 import { CreateOrganizationForm } from "./create-organization-form";
 
 export default async function L0Home() {
@@ -28,7 +28,7 @@ export default async function L0Home() {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Icon name="building" /></span>
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-zinc-900">{o.name}</span>
-                      <span className="block text-xs text-zinc-500">{[o.city, `added ${formatDate(o.created_at)}`].filter(Boolean).join(" · ")}</span>
+                      <span className="block text-xs text-zinc-500">{[o.city, `added ${formatTimestamp(o.created_at)}`].filter(Boolean).join(" · ")}</span>
                     </span>
                   </span>
                   <span className="flex items-center gap-2">

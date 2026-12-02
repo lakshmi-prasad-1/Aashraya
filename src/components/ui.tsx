@@ -9,9 +9,9 @@ import { Icon } from "./icons";
 export function Field({ label, hint, ...props }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-700">{label}</span>
-      <input {...props} className="w-full border bg-white px-3 py-2.5 text-base shadow-sm placeholder:text-zinc-400 disabled:bg-zinc-50 sm:text-sm" />
-      {hint ? <span className="mt-1.5 block text-xs text-zinc-500">{hint}</span> : null}
+      <span className="mb-2 block font-semibold text-zinc-700">{label}</span>
+      <input {...props} className="min-h-12 w-full border bg-white px-3.5 py-3 text-base shadow-sm shadow-zinc-900/[0.025] placeholder:text-zinc-400 disabled:bg-zinc-50 sm:text-sm" />
+      {hint ? <span className="mt-2 block text-xs leading-relaxed text-zinc-500">{hint}</span> : null}
     </label>
   );
 }
@@ -19,8 +19,8 @@ export function Field({ label, hint, ...props }: { label: string; hint?: string 
 export function Select({ label, children, ...props }: { label?: string; children: ReactNode } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <label className="block text-sm">
-      {label ? <span className="mb-1.5 block font-medium text-zinc-700">{label}</span> : null}
-      <select {...props} className="w-full border bg-white px-2.5 py-2.5 text-base shadow-sm sm:text-sm">
+      {label ? <span className="mb-2 block font-semibold text-zinc-700">{label}</span> : null}
+      <select {...props} className="min-h-12 w-full border bg-white px-3.5 py-3 text-base shadow-sm shadow-zinc-900/[0.025] sm:text-sm">
         {children}
       </select>
     </label>
@@ -97,7 +97,7 @@ export function SubmitButton({ children, pendingText = "Please wait…" }: { chi
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-900/10 transition-all duration-200 hover:-translate-y-px hover:bg-blue-800 disabled:translate-y-0 disabled:opacity-60"
     >
       {pending ? pendingText : children}
     </button>
@@ -114,8 +114,8 @@ export function SmallButton({ children, confirm, danger }: { children: ReactNode
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
-      className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
-        danger ? "border-red-200 bg-white text-red-700 hover:bg-red-50" : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+      className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+        danger ? "border-red-200 bg-white text-red-700 hover:bg-red-50" : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50"
       }`}
     >
       {pending ? "…" : children}

@@ -6,8 +6,8 @@ import { AppShell, type NavItem } from "@/components/app-shell";
 export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, user, can } = await getOrgContext(slug);
-  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings, canComplaints] = await Promise.all([
-    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"), can("complaints.manage"),
+  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings, canComplaints, canRoles] = await Promise.all([
+    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"), can("complaints.manage"), can("roles.manage"),
   ]);
 
   const supabase = await createClient();
@@ -28,6 +28,8 @@ export default async function OrgLayout({ children, params }: { children: React.
     ...(canFees ? [{ href: `${base}/fees`, label: "Fees", icon: "rupee" as const, group: "Money" }] : []),
     ...(canExpenses || canReports ? [{ href: `${base}/expenses`, label: "Expenses", icon: "receipt" as const, group: "Money" }] : []),
     ...(canReports ? [{ href: `${base}/reports`, label: "Reports", icon: "chart" as const, group: "Money" }] : []),
+    ...(canRoles ? [{ href: `${base}/roles`, label: "Roles", icon: "shield" as const, group: "Admin" }] : []),
+    ...(canSettings ? [{ href: `${base}/activity`, label: "Activity", icon: "chart" as const, group: "Admin" }] : []),
     ...(canSettings ? [{ href: `${base}/settings`, label: "Settings", icon: "cog" as const, group: "Admin" }] : []),
   ];
 
@@ -38,6 +40,7 @@ export default async function OrgLayout({ children, params }: { children: React.
       roleLabel={user.isPlatformAdmin ? "Platform admin" : role}
       items={items}
       signOut={logout}
+      searchAction={`${base}/search`}
       banner={org.status !== "active" ? <p className="bg-red-50 px-4 py-2 text-center text-sm text-red-700 print:hidden">This organization is suspended.</p> : null}
     >
       {children}

@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,13 +15,20 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const invalid = { error: "Wrong login ID or password" };
   if (!loginId.success || !password) return invalid;
 
-  // Brute-force guard: five wrong passwords for one ID lock it for 15 minutes. Counted for unknown IDs too,
-  // so an attacker cannot tell real IDs from made-up ones. If the guard itself is unavailable we still allow sign-in.
-  const guard = createAdminClient();
+  // Brute-force guard. Three counters, so a stranger cannot lock the real owner out from somewhere else:
+  //   login + IP    5 wrong passwords lock that ID for that visitor only
+  //   IP            30 wrong passwords from one address lock the address (guessing across many IDs)
+  //   login         30 wrong passwords for one ID from anywhere lock the ID (guessing from many addresses)
+  // Unknown IDs are counted the same way, so the lock reveals nothing about which IDs exist.
+  // If the guard itself is unavailable, sign-in still works.
+  const ip = await clientIp();
   const key = loginId.data.toLowerCase();
-  const locked = await guard.rpc("login_locked_until", { p_login: key });
-  if (locked.data) {
-    const minutes = Math.max(1, Math.ceil((new Date(locked.data as string).getTime() - Date.now()) / 60000));
+  const keys = { pair: `${key}|${ip}`, ip: `ip|${ip}`, login: `login|${key}` };
+  const guard = createAdminClient();
+  const checks = await Promise.all(Object.values(keys).map((k) => guard.rpc("login_locked_until", { p_login: k })));
+  const until = checks.map((c) => (c.data ? new Date(c.data as string).getTime() : 0)).reduce((a, b) => Math.max(a, b), 0);
+  if (until > Date.now()) {
+    const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
     return { error: `Too many wrong attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.` };
   }
 
@@ -30,12 +38,23 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     password,
   });
   if (error) {
-    await guard.rpc("login_record_failure", { p_login: key });
+    await Promise.all([
+      guard.rpc("login_record_failure", { p_login: keys.pair, p_max: 5, p_minutes: 15 }),
+      guard.rpc("login_record_failure", { p_login: keys.ip, p_max: 30, p_minutes: 15 }),
+      guard.rpc("login_record_failure", { p_login: keys.login, p_max: 30, p_minutes: 15 }),
+    ]);
     return invalid;
   }
-  await guard.rpc("login_record_success", { p_login: key });
+  await Promise.all([guard.rpc("login_record_success", { p_login: keys.pair }), guard.rpc("login_record_success", { p_login: keys.login })]);
 
   redirect("/");
+}
+
+/** The visitor's address as seen by the host (first entry of x-forwarded-for), or "local" when there is none. */
+async function clientIp(): Promise<string> {
+  const h = await headers();
+  const raw = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || "local";
+  return raw.replace(/[^0-9a-fA-F:.]/g, "").slice(0, 45) || "local";
 }
 
 export async function logout() {

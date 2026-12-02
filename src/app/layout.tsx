@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Run your PG or hostel: residents, rooms, fees, staff and expenses in one place.",
 };
 
-export const viewport: Viewport = { themeColor: "#4f46e5", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1d382b", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

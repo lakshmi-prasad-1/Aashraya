@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatTimestamp } from "@/lib/format";
 import { PrintButton } from "./print-button";
 import { loadReceipt } from "@/features/fees/receipt-data";
 
@@ -38,7 +38,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
 
         {payment.reversed_at ? (
           <p className="mt-3 rounded border border-red-300 bg-red-50 px-3 py-2 text-center text-sm font-semibold text-red-700">
-            REVERSED on {formatDate(payment.reversed_at)}: {payment.reverse_reason}. This receipt is no longer valid.
+            REVERSED on {formatTimestamp(payment.reversed_at, org.timezone)}: {payment.reverse_reason}. This receipt is no longer valid.
           </p>
         ) : null}
 

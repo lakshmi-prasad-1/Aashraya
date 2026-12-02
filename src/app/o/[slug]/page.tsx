@@ -13,20 +13,14 @@ export default async function BuildingsPage({ params }: { params: Promise<{ slug
   const [buildingsRes, statsRes, bedsRes, residentCount, paymentCount] = await Promise.all([
     supabase.from("buildings").select("id, name, code, address").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("building_stats").select("building_id, floors, rooms, beds, usable_beds").eq("organization_id", org.id),
-    supabase.from("bed_directory").select("building_id, bed_status, resident_id").eq("organization_id", org.id).limit(20000),
+    supabase.from("building_occupancy").select("building_id, usable_beds, occupied_beds").eq("organization_id", org.id),
     supabase.from("residents").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     canFees ? supabase.from("payments").select("id", { count: "exact", head: true }).eq("organization_id", org.id) : Promise.resolve({ count: null }),
   ]);
   const buildings = buildingsRes.data ?? [];
   const statById = new Map((statsRes.data ?? []).map((s) => [s.building_id, s]));
-  const occ = new Map<string, { occupied: number; usable: number }>();
-  for (const b of bedsRes.data ?? []) {
-    if (!b.building_id || b.bed_status !== "active") continue;
-    const o = occ.get(b.building_id) ?? { occupied: 0, usable: 0 };
-    o.usable++;
-    if (b.resident_id) o.occupied++;
-    occ.set(b.building_id, o);
-  }
+  // Occupancy comes from an aggregate view: the API caps lists at 1000 rows, which cut off larger properties.
+  const occ = new Map((bedsRes.data ?? []).map((o) => [o.building_id, { occupied: Number(o.occupied_beds ?? 0), usable: Number(o.usable_beds ?? 0) }]));
 
   const steps = [
     { done: buildings.length > 0, title: "Add your first building", text: "Set up floors, rooms and beds in a minute.", href: `/o/${slug}/buildings/new`, cta: "Add building", show: canManage },
@@ -44,7 +38,7 @@ export default async function BuildingsPage({ params }: { params: Promise<{ slug
       />
 
       {showChecklist ? (
-        <Card className="mb-6 border-blue-200 bg-gradient-to-br from-blue-50 to-white">
+        <Card className="mb-6 border-blue-200/80 bg-gradient-to-br from-blue-50 via-white to-white">
           <h2 className="text-base font-semibold text-zinc-900">Get started</h2>
           <p className="mb-4 mt-0.5 text-sm text-zinc-600">Three quick steps and your PG is up and running.</p>
           <ol className="space-y-3">
@@ -57,7 +51,7 @@ export default async function BuildingsPage({ params }: { params: Promise<{ slug
                   <div className={`text-sm font-medium ${s.done ? "text-zinc-400 line-through" : "text-zinc-900"}`}>{s.title}</div>
                   {!s.done ? <div className="text-sm text-zinc-500">{s.text}</div> : null}
                 </div>
-                {!s.done ? <Link href={s.href} className="shrink-0 text-sm font-medium text-blue-700 hover:underline">{s.cta} →</Link> : null}
+                {!s.done ?                 <Link href={s.href} className="inline-flex min-h-10 shrink-0 items-center text-sm font-semibold text-blue-700 hover:underline">{s.cta} →</Link> : null}
               </li>
             ))}
           </ol>
@@ -72,7 +66,7 @@ export default async function BuildingsPage({ params }: { params: Promise<{ slug
             const pct = o.usable ? Math.round((o.occupied / o.usable) * 100) : 0;
             return (
               <li key={b.id}>
-                <Link href={`/o/${slug}/buildings/${b.id}`} className="group block h-full rounded-xl border border-zinc-200 bg-white p-5 shadow-card transition hover:border-blue-300 hover:shadow-pop">
+                <Link href={`/o/${slug}/buildings/${b.id}`} className="group block h-full rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-pop sm:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="truncate text-base font-semibold text-zinc-900 group-hover:text-blue-700">{b.name}</div>
@@ -82,7 +76,7 @@ export default async function BuildingsPage({ params }: { params: Promise<{ slug
                   </div>
                   <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                     {[["Floors", s?.floors ?? 0], ["Rooms", s?.rooms ?? 0], ["Beds", s?.beds ?? 0]].map(([label, n]) => (
-                      <div key={label} className="rounded-lg bg-zinc-50 py-2">
+                      <div key={label} className="rounded-xl border border-zinc-200/70 bg-zinc-50 py-2.5">
                         <div className="text-lg font-semibold text-zinc-900">{n}</div>
                         <div className="text-xs text-zinc-500">{label}</div>
                       </div>

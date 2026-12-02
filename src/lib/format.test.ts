@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthBounds, parseDay, parseMonth, timeAgo } from "./format";
+import { formatTimestamp, monthBounds, parseDay, parseMonth, timeAgo } from "./format";
 
 describe("timeAgo", () => {
   const now = Date.parse("2027-03-10T12:00:00Z");
@@ -43,5 +43,16 @@ describe("month and day parsing", () => {
     expect(parseDay("2027-02-30", "x")).toBe("x");
     expect(parseDay("2027-02-28", "x")).toBe("2027-02-28");
     expect(parseDay("nope", "x")).toBe("x");
+  });
+});
+
+describe("timestamps are shown in the organization's time zone", () => {
+  it("20:00 UTC on 2 Dec is already 3 Dec in India", () => {
+    expect(formatTimestamp("2026-12-02T20:00:00Z", "Asia/Kolkata")).toMatch(/03 Dec 2026/);
+    expect(formatTimestamp("2026-12-02T20:00:00Z", "UTC")).toMatch(/02 Dec 2026/);
+  });
+  it("handles empty and invalid values", () => {
+    expect(formatTimestamp(null)).toBe("");
+    expect(formatTimestamp("not a date")).toBe("");
   });
 });

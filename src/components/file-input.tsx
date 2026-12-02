@@ -95,7 +95,7 @@ export function FileField({
 
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-zinc-700">{label}</span>
+      <span className="mb-2 block font-semibold text-zinc-700">{label}</span>
       <input
         ref={inputRef}
         type="file"
@@ -103,11 +103,11 @@ export function FileField({
         required={required}
         accept="image/jpeg,image/png,image/webp,application/pdf"
         onChange={onChange}
-        className="block w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-zinc-700 hover:file:bg-zinc-200"
+        className="block w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm shadow-zinc-900/[0.025] file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-zinc-700 hover:file:bg-zinc-200"
       />
-      {error ? <span className="mt-1 block text-xs text-red-700">{error}</span> : null}
-      {!error && status ? <span className="mt-1 block text-xs text-green-700">{status}</span> : null}
-      {!error && !status && hint ? <span className="mt-1 block text-xs text-zinc-500">{hint}</span> : null}
+      {error ? <span role="alert" className="mt-2 block text-xs font-medium text-red-700">{error}</span> : null}
+      {!error && status ? <span role="status" className="mt-2 block text-xs font-medium text-green-700">{status}</span> : null}
+      {!error && !status && hint ? <span className="mt-2 block text-xs leading-relaxed text-zinc-500">{hint}</span> : null}
     </label>
   );
 }

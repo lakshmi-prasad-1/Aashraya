@@ -29,7 +29,7 @@ export async function createAccount(input: NewAccount): Promise<Result<{ id: str
   const { data: existing } = await admin
     .from("profiles")
     .select("id")
-    .ilike("login_id", loginId.data)
+    .ilike("login_id", loginId.data.replace(/[\\_%]/g, (c) => "\\" + c))
     .maybeSingle();
   if (existing) return { ok: false, error: "That login ID is already taken" };
 
