@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "PG Manager", template: "%s · PG Manager" },
+  title: { default: "Aashraya", template: "%s · Aashraya" },
   description: "Run your PG or hostel: residents, rooms, fees, staff and expenses in one place.",
 };
 

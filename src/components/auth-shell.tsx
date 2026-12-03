@@ -17,7 +17,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <div className="absolute -bottom-44 -left-36 h-[34rem] w-[34rem] rounded-full bg-[#9caf7b]/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e6ebd9] text-[#294433] shadow-lg shadow-black/10"><Icon name="building" className="h-6 w-6" /></span>
-          <span className="text-lg font-semibold tracking-tight">PG Manager</span>
+          <span className="text-lg font-semibold tracking-tight">Aashraya</span>
         </div>
         <div className="relative max-w-xl">
           <p className="mb-5 text-xs font-semibold uppercase tracking-[0.22em] text-[#c0cbaa]">The property desk</p>
@@ -39,7 +39,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <div className="relative w-full max-w-[26rem]">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-700 text-white"><Icon name="building" className="h-5 w-5" /></span>
-            <span className="text-lg font-semibold tracking-tight">PG Manager</span>
+            <span className="text-lg font-semibold tracking-tight">Aashraya</span>
           </div>
           <div className="rounded-[1.75rem] border border-zinc-200/80 bg-white/90 p-6 shadow-[0_24px_70px_-38px_rgba(29,44,36,0.28)] backdrop-blur sm:p-9">
             <p className="mb-3 text-[0.68rem] font-bold uppercase tracking-[0.2em] text-blue-700">Your workspace</p>

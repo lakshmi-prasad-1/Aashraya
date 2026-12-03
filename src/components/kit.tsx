@@ -93,5 +93,77 @@ export function ButtonLink({ href, children, variant = "primary", icon }: { href
 export function TableCard({ children }: { children: ReactNode }) {
   return <div className="overflow-x-auto rounded-2xl border border-zinc-200/90 bg-white shadow-card">{children}</div>;
 }
+
+export function Pagination({
+  currentPage,
+  totalPages,
+  totalItems,
+  pageSize,
+  hrefForPage,
+  label = "items",
+}: {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  pageSize: number;
+  hrefForPage: (page: number) => string;
+  label?: string;
+}) {
+  if (totalPages <= 1) return null;
+
+  const firstItem = (currentPage - 1) * pageSize + 1;
+  const lastItem = Math.min(currentPage * pageSize, totalItems);
+  const visiblePages: (number | "ellipsis")[] = [];
+  if (totalPages <= 7) {
+    visiblePages.push(...Array.from({ length: totalPages }, (_, index) => index + 1));
+  } else {
+    visiblePages.push(1);
+    if (currentPage > 3) visiblePages.push("ellipsis");
+    for (let page = Math.max(2, currentPage - 1); page <= Math.min(totalPages - 1, currentPage + 1); page++) {
+      visiblePages.push(page);
+    }
+    if (currentPage < totalPages - 2) visiblePages.push("ellipsis");
+    visiblePages.push(totalPages);
+  }
+
+  const linkClass = "inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800";
+  const currentClass = "inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-blue-700 bg-blue-700 px-3 text-sm font-semibold text-white shadow-sm";
+
+  return (
+    <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-zinc-500" role="status">
+        Showing <span className="font-semibold text-zinc-700">{firstItem}–{lastItem}</span> of{" "}
+        <span className="font-semibold text-zinc-700">{totalItems}</span> {label}
+      </p>
+      <nav aria-label={`${label} pages`} className="flex items-center justify-between gap-2 sm:justify-end">
+        {currentPage > 1 ? (
+          <Link href={hrefForPage(currentPage - 1)} prefetch={false} aria-label="Previous page" className={linkClass}>
+            Previous
+          </Link>
+        ) : <span aria-disabled="true" className="inline-flex min-h-10 items-center rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm font-medium text-zinc-400">Previous</span>}
+        <span className="text-sm font-medium text-zinc-500 sm:hidden">{currentPage} / {totalPages}</span>
+        <ol className="hidden items-center gap-1 sm:flex">
+          {visiblePages.map((page, index) => (
+            <li key={`${page}-${index}`}>
+              {page === "ellipsis" ? (
+                <span aria-hidden="true" className="inline-flex h-10 min-w-7 items-center justify-center text-zinc-400">…</span>
+              ) : page === currentPage ? (
+                <span aria-current="page" className={currentClass}>{page}</span>
+              ) : (
+                <Link href={hrefForPage(page)} prefetch={false} aria-label={`Page ${page}`} className={linkClass}>{page}</Link>
+              )}
+            </li>
+          ))}
+        </ol>
+        {currentPage < totalPages ? (
+          <Link href={hrefForPage(currentPage + 1)} prefetch={false} aria-label="Next page" className={linkClass}>
+            Next
+          </Link>
+        ) : <span aria-disabled="true" className="inline-flex min-h-10 items-center rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm font-medium text-zinc-400">Next</span>}
+      </nav>
+    </div>
+  );
+}
+
 export const th = "bg-zinc-50/80 px-4 py-3 text-left text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-zinc-500";
 export const td = "px-4 py-3";

@@ -31,7 +31,7 @@ export default async function Home() {
         <div className="mb-9 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-sm"><Icon name="building" className="h-5 w-5" /></span>
           <div>
-            <p className="font-semibold tracking-tight text-zinc-900">PG Manager</p>
+            <p className="font-semibold tracking-tight text-zinc-900">Aashraya</p>
             <p className="text-xs text-zinc-500">The property desk</p>
           </div>
         </div>

@@ -1,4 +1,4 @@
-# PG Manager
+# Aashraya
 
 Multi-organization PG / hostel management: Next.js (App Router) + TypeScript + Supabase (Postgres, Auth, RLS).
 

@@ -1,4 +1,4 @@
-# PG Manager: owner's guide
+# Aashraya: owner's guide
 
 A short guide for PG and hostel owners and managers. No technical knowledge needed.
 

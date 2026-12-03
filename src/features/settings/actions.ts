@@ -6,13 +6,14 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
 import { keyFromLabel } from "@/features/residents/custom-fields";
+import { RESIDENT_PORTAL_FIELDS, RESIDENT_PORTAL_SECTIONS } from "@/features/residents/portal-fields";
 import type { FormState } from "@/app/login/actions";
 
 async function orgFor(slug: string) {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
   const { data: org } = await supabase.from("organizations").select("id").eq("slug", slug).maybeSingle();
-  return { supabase, orgId: org?.id as string | undefined };
+  return { supabase, orgId: org?.id as string | undefined, user };
 }
 
 export async function addResidentType(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -92,4 +93,117 @@ export async function archiveCustomField(_prev: FormState, formData: FormData): 
   revalidatePath(`/o/${slug}/settings`);
   revalidatePath(`/o/${slug}/residents`, "layout");
   return { success: "Field removed from the form (existing values are kept)" };
+}
+
+export async function saveResidentPortalPermissions(_prev: FormState, formData: FormData): Promise<FormState> {
+  const slug = String(formData.get("slug") ?? "");
+  const { supabase, orgId, user } = await orgFor(slug);
+  if (!orgId) return { error: "Organization not found" };
+
+  const { data: canManage, error: permissionError } = await supabase.rpc("has_permission", {
+    org: orgId,
+    perm: "org.manage",
+  });
+  if (permissionError) return { error: dbError(permissionError) };
+  if (canManage !== true) return { error: "Not found, or you don't have permission." };
+
+  const { data: customFields, error: fieldsError } = await supabase
+    .from("custom_field_definitions")
+    .select("key")
+    .eq("organization_id", orgId)
+    .eq("entity", "resident")
+    .is("archived_at", null);
+  if (fieldsError) return { error: dbError(fieldsError) };
+
+  const allowedKeys = new Set([
+    ...RESIDENT_PORTAL_FIELDS.map((field) => field.key),
+    ...RESIDENT_PORTAL_SECTIONS.map((section) => section.key),
+    ...(customFields ?? []).map((field) => `custom:${field.key}`),
+  ]);
+  const editableKeys = new Set([
+    ...RESIDENT_PORTAL_FIELDS.filter((field) => field.residentEditable).map((field) => field.key),
+    ...(customFields ?? []).map((field) => `custom:${field.key}`),
+  ]);
+  const submittedVisible = formData.getAll("visibleKeys");
+  const submittedEditable = formData.getAll("editableKeys");
+  if ([...submittedVisible, ...submittedEditable].some((key) => typeof key !== "string")) {
+    return { error: "Invalid resident portal settings" };
+  }
+
+  const visible = new Set(submittedVisible.filter((key): key is string => typeof key === "string"));
+  const editable = new Set(submittedEditable.filter((key): key is string => typeof key === "string"));
+  if ([...visible, ...editable].some((key) => !allowedKeys.has(key))) {
+    return { error: "The settings include an unknown resident field. Refresh and try again." };
+  }
+  if ([...editable].some((key) => !editableKeys.has(key))) {
+    return { error: "A manager-managed field cannot be edited by residents." };
+  }
+
+  const rows = [...allowedKeys].map((field_key) => ({
+    organization_id: orgId,
+    field_key,
+    visible: visible.has(field_key),
+    editable: visible.has(field_key) && editable.has(field_key),
+    updated_by: user.id,
+  }));
+  const { error } = await supabase
+    .from("resident_portal_permissions")
+    .upsert(rows, { onConflict: "organization_id,field_key" });
+  if (error) return { error: dbError(error) };
+
+  revalidatePath(`/o/${slug}/settings`);
+  revalidatePath("/me");
+  return { success: "Resident portal settings saved" };
+}
+
+export async function publishResidentAnnouncement(_prev: FormState, formData: FormData): Promise<FormState> {
+  const slug = String(formData.get("slug") ?? "");
+  const { supabase, orgId, user } = await orgFor(slug);
+  if (!orgId) return { error: "Organization not found" };
+
+  const canManage = await supabase.rpc("has_permission", { org: orgId, perm: "org.manage" });
+  if (canManage.error) return { error: dbError(canManage.error) };
+  if (canManage.data !== true) return { error: "Not found, or you don't have permission." };
+
+  const announcement = z.object({
+    title: z.string().trim().min(1, "Enter a title").max(120),
+    body: z.string().trim().min(1, "Enter a message").max(5000),
+  }).safeParse({
+    title: formData.get("title"),
+    body: formData.get("body"),
+  });
+  if (!announcement.success) return { error: announcement.error.issues[0].message };
+
+  const { error } = await supabase.from("resident_announcements").insert({
+    organization_id: orgId,
+    title: announcement.data.title,
+    body: announcement.data.body,
+    created_by: user.id,
+  });
+  if (error) return { error: dbError(error) };
+
+  revalidatePath(`/o/${slug}/settings`);
+  revalidatePath("/me");
+  return { success: "Announcement published" };
+}
+
+export async function archiveResidentAnnouncement(_prev: FormState, formData: FormData): Promise<FormState> {
+  const slug = String(formData.get("slug") ?? "");
+  const { supabase, orgId } = await orgFor(slug);
+  const id = z.string().uuid().safeParse(formData.get("id"));
+  if (!orgId || !id.success) return { error: "Invalid request" };
+
+  const { data, error } = await supabase
+    .from("resident_announcements")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", id.data)
+    .eq("organization_id", orgId)
+    .is("archived_at", null)
+    .select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Not found, or you don't have permission." };
+
+  revalidatePath(`/o/${slug}/settings`);
+  revalidatePath("/me");
+  return { success: "Announcement removed" };
 }

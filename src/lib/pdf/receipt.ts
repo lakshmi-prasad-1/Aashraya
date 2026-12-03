@@ -129,6 +129,6 @@ export async function buildReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arra
   page.drawText(S(regular, `Received by ${input.receivedBy ?? "-"}. This is a computer-generated receipt.`), { x: M, y, size: 9, font: regular, color: grey });
 
   pdf.setTitle(S(regular, `Receipt ${input.receiptNo}`));
-  pdf.setProducer("PG Manager");
+  pdf.setProducer("Aashraya");
   return pdf.save();
 }

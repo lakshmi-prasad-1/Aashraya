@@ -6,8 +6,8 @@ import { AppShell, type NavItem } from "@/components/app-shell";
 export default async function OrgLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, user, can } = await getOrgContext(slug);
-  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings, canComplaints, canRoles] = await Promise.all([
-    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"), can("complaints.manage"), can("roles.manage"),
+  const [canTeam, canFees, canStaff, canExpenses, canReports, canSettings, canComplaints, canRoles, canResidents] = await Promise.all([
+    can("members.manage"), can("fees.view"), can("staff.view"), can("expenses.manage"), can("reports.view"), can("org.manage"), can("complaints.manage"), can("roles.manage"), can("residents.manage"),
   ]);
 
   const supabase = await createClient();
@@ -22,6 +22,7 @@ export default async function OrgLayout({ children, params }: { children: React.
     { href: base, label: "Buildings", icon: "building", group: "Overview", exact: true },
     { href: `${base}/notifications`, label: "Notifications", icon: "bell", group: "Overview", badge: unread ?? 0 },
     { href: `${base}/residents`, label: "Residents", icon: "users", group: "People" },
+    ...(canResidents ? [{ href: `${base}/requests`, label: "Room requests", icon: "building" as const, group: "People" }] : []),
     ...(canStaff ? [{ href: `${base}/staff`, label: "Staff", icon: "briefcase" as const, group: "People" }] : []),
     ...(canComplaints ? [{ href: `${base}/complaints`, label: "Complaints", icon: "tool" as const, group: "People" }] : []),
     ...(canTeam ? [{ href: `${base}/team`, label: "Team", icon: "shield" as const, group: "People" }] : []),

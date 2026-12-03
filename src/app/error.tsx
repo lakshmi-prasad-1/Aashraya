@@ -21,7 +21,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <button onClick={reset} className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-900/10 transition-all hover:-translate-y-px hover:bg-blue-800">
           Try again<Icon name="chevron" className="h-4 w-4" />
         </button>
-        <p className="mt-8 text-xs font-medium text-zinc-500">PG Manager <span aria-hidden="true">·</span> The property desk</p>
+        <p className="mt-8 text-xs font-medium text-zinc-500">Aashraya <span aria-hidden="true">·</span> The property desk</p>
       </div>
     </main>
   );

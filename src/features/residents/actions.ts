@@ -117,6 +117,7 @@ export async function updateResident(_prev: FormState, formData: FormData): Prom
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
   revalidatePath(`/o/${slug}/residents`, "layout");
+  revalidatePath("/me");
   return { success: "Details saved" };
 }
 
@@ -131,6 +132,7 @@ export async function checkInResident(_prev: FormState, formData: FormData): Pro
   const { error } = await supabase.rpc("check_in", { p_resident: parsed.data.residentId, p_bed: parsed.data.bedId, p_start: parsed.data.date });
   if (error) return { error: dbError(error) };
   revalidatePath(`/o/${slug}/residents`, "layout");
+  revalidatePath("/me");
   return { success: "Checked in" };
 }
 
@@ -145,7 +147,46 @@ export async function transferResident(_prev: FormState, formData: FormData): Pr
   const { error } = await supabase.rpc("transfer_bed", { p_resident: parsed.data.residentId, p_new_bed: parsed.data.bedId, p_date: parsed.data.date });
   if (error) return { error: dbError(error) };
   revalidatePath(`/o/${slug}/residents`, "layout");
+  revalidatePath("/me");
   return { success: "Moved to the new bed" };
+}
+
+export async function reviewBedChangeRequest(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = z.object({
+    id: uuid,
+    slug: z.string().min(1),
+    status: z.enum(["approved", "declined"]),
+    managerNote: z.string().trim().max(1000),
+  }).safeParse({
+    id: formData.get("id"),
+    slug: formData.get("slug"),
+    status: formData.get("status"),
+    managerNote: formData.get("managerNote") ?? "",
+  });
+  if (!parsed.success) return { error: "Invalid room-change review." };
+
+  const supabase = await createClient();
+  const { data: org } = await supabase.from("organizations").select("id").eq("slug", parsed.data.slug).maybeSingle();
+  if (!org) return { error: "Organization not found." };
+  const { data, error } = await supabase
+    .from("resident_bed_change_requests")
+    .update({
+      status: parsed.data.status,
+      manager_note: parsed.data.managerNote || null,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", parsed.data.id)
+    .eq("organization_id", org.id)
+    .eq("status", "pending")
+    .select("id");
+  if (error) return { error: dbError(error) };
+  if (!data?.length) return { error: "Request not found, already reviewed, or you don't have permission." };
+
+  revalidatePath(`/o/${parsed.data.slug}/requests`);
+  revalidatePath("/me");
+  return { success: `Room-change request ${parsed.data.status}.` };
 }
 
 export async function checkOutResident(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -177,6 +218,7 @@ export async function checkOutResident(_prev: FormState, formData: FormData): Pr
       : " Their portal login was switched off.";
   }
   revalidatePath(`/o/${slug}/residents`, "layout");
+  revalidatePath("/me");
   return { success: `Checked out.${loginNote}` };
 }
 
@@ -191,6 +233,7 @@ export async function reactivateResident(_prev: FormState, formData: FormData): 
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
   revalidatePath(`/o/${slug}/residents`, "layout");
+  revalidatePath("/me");
   return { success: "Resident is active again. Assign a bed and fees to start a new stay." };
 }
 

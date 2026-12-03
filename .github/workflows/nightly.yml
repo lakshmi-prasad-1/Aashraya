@@ -25,6 +25,6 @@ jobs:
         run: node scripts/restore.mjs "$(ls -d backup-out/*/ | tail -1)" --check
       - uses: actions/upload-artifact@v4
         with:
-          name: pg-manager-backup
+          name: aashraya-backup
           path: backup-out
           retention-days: 14

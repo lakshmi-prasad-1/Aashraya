@@ -56,7 +56,7 @@ export function AppShell({
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-800 shadow-inner"><Icon name="building" className="h-5 w-5" /></span>
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-white">{orgName}</div>
-              <div className="mt-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#b7c3b4]">PG Manager</div>
+              <div className="mt-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[#b7c3b4]">Aashraya</div>
             </div>
           </div>
           <button type="button" onClick={close} aria-label="Close menu" className="flex h-9 w-9 items-center justify-center rounded-xl text-[#c2cbbf] transition-colors hover:bg-white/10 lg:hidden">

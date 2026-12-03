@@ -102,6 +102,16 @@ export default async function ResidentPage({
   const outstanding = Number(balance.outstanding);
   const hidden = { slug, residentId };
   const cur = org.currency;
+  const customValues = resident.custom as Record<string, unknown>;
+  const customFields = (defs.data ?? []) as FieldDef[];
+  const displayCustomValue = (field: FieldDef) => {
+    const value = customValues[field.key];
+    if (field.field_type === "boolean") return value === true ? "Yes" : "No";
+    if (field.field_type === "date" && typeof value === "string") return formatDate(value);
+    if (typeof value === "string" && value.trim()) return value;
+    if (typeof value === "number") return String(value);
+    return "—";
+  };
   const { data: loginLink } = canManage ? await supabase.from("resident_logins").select("profile_id").eq("resident_id", residentId).maybeSingle() : { data: null };
   const loginProfile = loginLink ? (await createAdminClient().from("profiles").select("login_id, status").eq("id", loginLink.profile_id).maybeSingle()).data : null;
 
@@ -140,6 +150,58 @@ export default async function ResidentPage({
           </div>
         ) : null}
       </div>
+
+      <section className="mt-6 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card">
+        <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Resident details</h2>
+        <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            ["Resident type", type?.name ?? "—"],
+            ["Building", building.data?.name ?? "—"],
+            ["Phone", resident.phone ?? "—"],
+            ["Alternate phone", resident.alt_phone ?? "—"],
+            ["Joining date", formatDate(resident.join_date)],
+            ["Guardian / emergency contact", resident.guardian_name ?? "—"],
+            ["Guardian phone", resident.guardian_phone ?? "—"],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</dt>
+              <dd className="mt-1 break-words text-sm text-zinc-900">{value}</dd>
+            </div>
+          ))}
+          <div className="sm:col-span-2 lg:col-span-3">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Home address</dt>
+            <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{resident.address || "—"}</dd>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Notes</dt>
+            <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{resident.notes || "—"}</dd>
+          </div>
+          {customFields.map((field) => (
+            <div key={field.id}>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{field.label}</dt>
+              <dd className="mt-1 break-words text-sm text-zinc-900">{displayCustomValue(field)}</dd>
+            </div>
+          ))}
+        </dl>
+        {canManage ? (
+          <details className="mt-5 border-t border-zinc-100 pt-4">
+            <summary className="cursor-pointer text-sm font-semibold text-blue-700">Edit resident details</summary>
+            <ActionForm action={updateResident} hidden={hidden} className="mt-3 space-y-3">
+              <ResidentFields
+                types={types.data ?? []}
+                today={today}
+                defaults={{
+                  fullName: resident.full_name, residentTypeId: resident.resident_type_id, phone: resident.phone, altPhone: resident.alt_phone,
+                  guardianName: resident.guardian_name, guardianPhone: resident.guardian_phone, address: resident.address, notes: resident.notes,
+                  joinDate: resident.join_date,
+                }}
+              />
+              <CustomFieldInputs defs={customFields} values={customValues} />
+              <SubmitButton>Save details</SubmitButton>
+            </ActionForm>
+          </details>
+        ) : null}
+      </section>
 
       {/* ---------------- Stay ---------------- */}
       <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
@@ -421,32 +483,6 @@ export default async function ResidentPage({
         </section>
       ) : null}
 
-      {/* ---------------- Details ---------------- */}
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
-        <details>
-          <summary className="cursor-pointer font-medium">{canManage ? "Edit details" : "Details"}</summary>
-          {canManage ? (
-            <ActionForm action={updateResident} hidden={hidden} className="mt-3 space-y-3">
-              <ResidentFields
-                types={types.data ?? []}
-                today={today}
-                defaults={{
-                  fullName: resident.full_name, residentTypeId: resident.resident_type_id, phone: resident.phone, altPhone: resident.alt_phone,
-                  guardianName: resident.guardian_name, guardianPhone: resident.guardian_phone, address: resident.address, notes: resident.notes,
-                  joinDate: resident.join_date,
-                }}
-              />
-              <CustomFieldInputs defs={(defs.data ?? []) as FieldDef[]} values={resident.custom as Record<string, unknown>} />
-              <SubmitButton>Save details</SubmitButton>
-            </ActionForm>
-          ) : (
-            <dl className="mt-3 grid gap-1 text-sm">
-              <div>Guardian: {resident.guardian_name ?? "-"} {resident.guardian_phone ?? ""}</div>
-              <div>Address: {resident.address ?? "-"}</div>
-            </dl>
-          )}
-        </details>
-      </section>
     </>
   );
 }
