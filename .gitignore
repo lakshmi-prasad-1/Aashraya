@@ -44,3 +44,6 @@ next-env.d.ts
 
 # database backups contain personal and financial data
 /backups/
+
+.vercel
+.env*

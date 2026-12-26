@@ -36,6 +36,8 @@ npm run db:push -- --yes           # apply new migrations (changes the hosted da
 | `npm run verify:perf` | Read-only timing of the dashboard, fees, balances and search on the seeded test organization (fails if a call is slow) |
 | `npm run verify:pages` | Every screen renders with real data (needs the app running; set `APP_URL`) |
 | `npm run verify:e2e` | Real Chrome walk through the main flow (needs the app running; set `APP_URL`) |
+| `npm run verify:growth` | Notice and exit, enquiries, utility bill split (exact shares), profit by building, owner plans and bed limits (rolled back, nothing saved) |
+| `npm run verify:pwa` | Installable app (manifest, icons, service worker, offline page, nothing private cached) and the growth screens in a real browser (needs the production build running; set `APP_URL`) |
 
 The `verify:*` scripts create temporary data in the real Supabase project tagged `zz-verify-…` and delete it afterwards.
 

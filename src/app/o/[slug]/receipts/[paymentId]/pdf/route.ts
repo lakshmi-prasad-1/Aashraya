@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
@@ -28,9 +30,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const lines = r.lines.map((l) => ({ label: l.label, amountText: money(l.amount) }));
   if (r.advance > 0) lines.push({ label: "Advance (kept as credit)", amountText: money(r.advance) });
 
+  const logoPng = await readFile(path.join(process.cwd(), "public", "icons", "icon-192.png")).catch(() => null);
   const bytes = await buildReceiptPdf({
     orgName: org.name,
-    buildingLine: `${r.buildingName}${r.buildingAddress ? ` - ${r.buildingAddress}` : ""}`,
+    buildingLine: `${r.buildingName}${r.buildingAddress ?? r.org.address ? ` - ${r.buildingAddress ?? r.org.address}` : ""}`,
+    contactLine: r.org.phone ? `Phone ${r.org.phone}` : null,
+    upiLine: r.org.upiId ? `Pay rent by UPI to ${r.org.upiId}` : null,
+    footerNote: r.org.note,
+    logoPng,
     receiptNo: p.receipt_no,
     dateText: formatDate(p.paid_on),
     residentLine: `${r.residentName} (${r.residentCode})`,

@@ -61,7 +61,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
       <article className="rounded-xl border border-zinc-300 bg-white p-5 shadow-card sm:p-8 print:border-0 print:p-0 print:shadow-none">
         <header className="border-b border-zinc-300 pb-3 text-center">
           <p className="font-display text-xl font-medium">{org.name}</p>
-          <p className="text-sm text-zinc-600">{r.buildingName}{r.buildingAddress ? ` · ${r.buildingAddress}` : ""}</p>
+          <p className="text-sm text-zinc-600">{r.buildingName}{r.buildingAddress ?? r.org.address ? ` · ${r.buildingAddress ?? r.org.address}` : ""}</p>
+          {r.org.phone ? <p className="text-sm text-zinc-600">Phone {r.org.phone}</p> : null}
           <h1 className="mt-2 text-sm font-semibold">Payment receipt</h1>
         </header>
 
@@ -90,7 +91,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
         </table>
 
         {payment.note ? <p className="mt-3 text-sm text-zinc-600">Note: {payment.note}</p> : null}
+        {r.org.upiId ? <p className="mt-3 text-sm text-zinc-600">Pay rent by UPI to <span className="font-medium text-zinc-900">{r.org.upiId}</span></p> : null}
+        {r.org.note ? <p className="mt-2 whitespace-pre-line text-sm text-zinc-600">{r.org.note}</p> : null}
         <p className="mt-8 text-xs text-zinc-600">Received by {r.receivedBy ?? "Not recorded"}. This is a computer-generated receipt.</p>
+        <p className="mt-3 flex items-center gap-2 text-xs text-zinc-500">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/icon-192.png" alt="" width={20} height={20} className="h-5 w-5 rounded" /> Receipt issued with Aashraya
+        </p>
       </article>
       {proof ? (
         <p className="mt-3 text-right text-sm print:hidden">

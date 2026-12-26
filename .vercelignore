@@ -1,0 +1,10 @@
+# Never upload these to the host. /backups holds real personal and financial data.
+# Each rule starts with "/" so it only matches the top-level folder (src/lib/supabase must still be uploaded).
+/backups
+/scripts
+/docs
+/supabase
+/.github
+/.env*
+!/.env.example
+*.tsbuildinfo

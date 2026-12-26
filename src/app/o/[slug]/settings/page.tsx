@@ -22,7 +22,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const supabase = await createClient();
 
   const [orgRow, types, fields, portalPermissions, announcements] = await Promise.all([
-    supabase.from("organizations").select("name, city, currency, timezone").eq("id", org.id).single(),
+    supabase.from("organizations").select("name, city, currency, timezone, address, phone, upi_id, receipt_note").eq("id", org.id).single(),
     supabase.from("resident_types").select("id, name, includes_stay, includes_food").eq("organization_id", org.id).is("archived_at", null).order("sort_order"),
     supabase.from("custom_field_definitions").select("id, key, label, field_type, options, required").eq("organization_id", org.id).eq("entity", "resident").is("archived_at", null).order("sort_order"),
     supabase.from("resident_portal_permissions").select("field_key, visible, editable").eq("organization_id", org.id),
@@ -48,6 +48,15 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
             <Field label="City" name="city" optional defaultValue={orgRow.data?.city ?? ""} />
             <Field label="Currency" name="currency" list="currency-codes" defaultValue={orgRow.data?.currency ?? org.currency} required hint="3-letter code, for example INR, USD, AED." />
             <Field label="Time zone" name="timezone" list="time-zones" defaultValue={orgRow.data?.timezone ?? org.timezone} required hint="For example Asia/Kolkata." />
+          </div>
+          <div className="grid gap-3 border-t border-zinc-100 pt-3 sm:grid-cols-2">
+            <Field label="Address on receipts" name="address" optional defaultValue={orgRow.data?.address ?? ""} />
+            <Field label="Phone on receipts" name="phone" type="tel" optional defaultValue={orgRow.data?.phone ?? ""} />
+            <Field label="UPI ID to receive rent" name="upiId" optional defaultValue={orgRow.data?.upi_id ?? ""} placeholder="name@bank" hint="Printed on receipts so residents know where to pay." />
+            <label className="block text-sm">
+              <span className="mb-2 flex flex-wrap items-baseline gap-x-1.5 font-medium text-zinc-700">Note at the bottom of receipts <span className="text-xs font-normal text-zinc-500">(optional)</span></span>
+              <textarea name="receiptNote" rows={3} maxLength={300} defaultValue={orgRow.data?.receipt_note ?? ""} className={textarea} />
+            </label>
           </div>
           <datalist id="currency-codes">{["INR", "USD", "AED", "GBP", "EUR", "SGD", "AUD", "CAD", "NPR", "LKR", "BDT"].map((c) => <option key={c} value={c} />)}</datalist>
           <datalist id="time-zones">{["Asia/Kolkata", "Asia/Dubai", "Asia/Kathmandu", "Asia/Colombo", "Asia/Dhaka", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney"].map((z) => <option key={z} value={z} />)}</datalist>

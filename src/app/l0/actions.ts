@@ -7,7 +7,8 @@ import { requirePlatformAdmin } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createAccount, deleteAccount, revokeSessions } from "@/lib/auth/accounts";
 import { passwordSchema } from "@/lib/auth/login-id";
-import { uuid } from "@/lib/validation";
+import { isValidIsoDate, uuid } from "@/lib/validation";
+import { PLANS } from "@/lib/plans";
 import type { FormState } from "@/app/login/actions";
 
 const optionalInt = z
@@ -166,4 +167,25 @@ export async function resetMemberPassword(_prev: FormState, formData: FormData):
   // sessions are revoked by revokeSessions(userId)
   await revokeSessions(profileId.data);
   return { success: "Password reset. They must choose a new one at next login." };
+}
+
+/** Sets which plan an organization is on, until when, and how many beds it may have. No payment is taken here; this records what was agreed. */
+export async function updateOrganizationPlan(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requirePlatformAdmin();
+  const orgId = uuid.safeParse(formData.get("orgId"));
+  const plan = z.enum(PLANS.map((p) => p[0]) as [string, ...string[]]).safeParse(formData.get("plan"));
+  const untilText = String(formData.get("planUntil") ?? "").trim();
+  const limitText = String(formData.get("bedLimit") ?? "").trim();
+  if (!orgId.success || !plan.success) return { error: "Invalid request" };
+  if (untilText && !isValidIsoDate(untilText)) return { error: "Enter a valid date" };
+  if (limitText && !/^\d{1,6}$/.test(limitText)) return { error: "Bed limit must be a whole number" };
+  const bedLimit = limitText ? Number(limitText) : null;
+  if (bedLimit !== null && bedLimit < 1) return { error: "Bed limit must be at least 1, or leave it empty for no limit" };
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("organizations")
+    .update({ plan: plan.data, plan_until: untilText || null, bed_limit: bedLimit }).eq("id", orgId.data).select("id");
+  if (error || !data?.length) return { error: "Could not save the plan" };
+  revalidatePath(`/l0/${orgId.data}`);
+  return { success: "Plan saved" };
 }

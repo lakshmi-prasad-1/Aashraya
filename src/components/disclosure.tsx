@@ -23,3 +23,18 @@ export function Disclosure({ title, hint, defaultOpen = false, children }: { tit
     </section>
   );
 }
+
+/** A light "Show / Hide" toggle for a row inside a list (no card around it). Keeps its state when the page refreshes after saving. */
+export function InlineDisclosure({ label, children, defaultOpen = false }: { label: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={contentId}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+        {open ? "Hide" : label}
+      </button>
+      <div id={contentId} hidden={!open} className="mt-2 rounded-lg bg-zinc-50 p-4">{open ? children : null}</div>
+    </div>
+  );
+}

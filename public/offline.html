@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d382b">
+  <title>No internet · Aashraya</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#FBFAF6;color:#1d2c24;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+    main{max-width:420px;text-align:center}
+    img{width:112px;height:112px;border-radius:20px;box-shadow:0 1px 2px rgb(38 43 32 / .12)}
+    h1{margin:24px 0 8px;font:500 28px Georgia,serif}
+    p{margin:0 0 24px;line-height:1.6;color:#5d594f}
+    button{min-height:48px;padding:0 28px;border:0;border-radius:10px;background:#34563f;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="Aashraya">
+    <h1>You are offline</h1>
+    <p>Aashraya needs the internet to show your residents and money, so nothing private is kept on this phone. Check your connection and try again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+  <script>addEventListener("online", function(){ location.reload(); });</script>
+</body>
+</html>

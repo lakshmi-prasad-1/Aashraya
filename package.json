@@ -35,6 +35,8 @@
     "verify:billing": "node --env-file=.env.local scripts/verify-billing.mjs",
     "verify:billingui": "node --env-file=.env.local scripts/verify-billing-ui.mjs",
     "verify:perf": "node --env-file=.env.local scripts/verify-performance.mjs",
+    "verify:growth": "node --env-file=.env.local scripts/verify-growth.mjs",
+    "verify:pwa": "node --env-file=.env.local scripts/verify-pwa-growth-ui.mjs",
     "verify:phase6": "node --env-file=.env.local scripts/verify-phase6.mjs"
   },
   "dependencies": {

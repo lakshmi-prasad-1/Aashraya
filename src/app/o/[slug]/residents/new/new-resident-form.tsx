@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createResident } from "@/features/residents/actions";
-import { CustomFieldInputs, ResidentFields, type ResidentTypeOption } from "@/features/residents/form-fields";
+import { CustomFieldInputs, ResidentFields, type ResidentDefaults, type ResidentTypeOption } from "@/features/residents/form-fields";
 import type { FieldDef } from "@/features/residents/custom-fields";
 import { ActionForm, Select, SubmitButton } from "@/components/ui";
 
@@ -10,15 +10,19 @@ type Building = { id: string; name: string };
 export type FreeBed = { bed_id: string; building_id: string; floor_label: string; room_label: string; bed_label: string };
 
 export function NewResidentForm({
-  slug, buildings, types, defs, freeBeds, today,
-}: { slug: string; buildings: Building[]; types: ResidentTypeOption[]; defs: FieldDef[]; freeBeds: FreeBed[]; today: string }) {
-  const [buildingId, setBuildingId] = useState(buildings[0]?.id ?? "");
+  slug, buildings, types, defs, freeBeds, today, enquiryId, initialBuildingId, defaults,
+}: {
+  slug: string; buildings: Building[]; types: ResidentTypeOption[]; defs: FieldDef[]; freeBeds: FreeBed[]; today: string;
+  /** Set when the resident is being added from an enquiry. */
+  enquiryId?: string; initialBuildingId?: string; defaults?: ResidentDefaults;
+}) {
+  const [buildingId, setBuildingId] = useState(buildings.some((b) => b.id === initialBuildingId) ? (initialBuildingId as string) : (buildings[0]?.id ?? ""));
   const [typeId, setTypeId] = useState(types[0]?.id ?? "");
   const type = types.find((t) => t.id === typeId);
   const beds = freeBeds.filter((b) => b.building_id === buildingId);
 
   return (
-    <ActionForm action={createResident} hidden={{ slug }} className="space-y-4">
+    <ActionForm action={createResident} hidden={enquiryId ? { slug, enquiryId } : { slug }} className="space-y-4">
       <Select label="Building" name="buildingId" value={buildingId} onChange={(e) => setBuildingId(e.target.value)}>
         {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </Select>
@@ -27,7 +31,7 @@ export function NewResidentForm({
         const t = e.target as unknown as HTMLSelectElement;
         if (t.name === "residentTypeId") setTypeId(t.value);
       }} className="space-y-3">
-        <ResidentFields types={types} today={today} />
+        <ResidentFields types={types} today={today} defaults={defaults} />
       </div>
 
       <CustomFieldInputs defs={defs} />

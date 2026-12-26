@@ -27,6 +27,20 @@ Use one project for testing (the current one) and a **new one for real owners**,
 5. Add your domain under *Settings → Domains*.
 6. **Licence note:** Vercel's free *Hobby* plan is for non-commercial use. Once real owners pay you, move to *Pro* (or another host).
 
+## 3a. What is deployed now (27 Dec 2026)
+- Vercel project **aashraya**, live at https://aashraya-orcin.vercel.app, functions in Singapore (`sin1`, next to the database; the default US region made pages several times slower). Deploy with `npx vercel deploy --prod --yes`.
+- It currently uses the **test** Supabase project (demo data). Before real owners, create the separate production project (step 2), then replace the four variables in Vercel (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`) and redeploy.
+- `.vercelignore` keeps `backups/`, `scripts/`, `docs/` and `supabase/` out of the upload. Its rules start with `/` on purpose: a bare `supabase` also hid `src/lib/supabase` and broke the build. Check with `npx vercel deploy --prod --dry` after changing it.
+- The Vercel project is connected to the GitHub repository, so pushing to `main` also deploys. Commit `vercel.json` and `.vercelignore` with the code.
+- Vercel's free plan runs scheduled jobs once a day, so the health ping is daily.
+
+## 3b. Installable app (PWA)
+The site installs on phones and laptops as an app (`/manifest.webmanifest`, `/sw.js`, icons in `public/icons`). It needs **HTTPS** and a real address: a Vercel link or your own domain is enough. See `docs/INSTALL-ON-PHONE.md` for what to tell owners.
+- The service worker keeps only public files (scripts, styles, icons). It never keeps a page, API reply or receipt, so nothing private stays on a shared phone.
+- After changing the icons or the crest, run `node scripts/make-icons.mjs` (uses `public/brand/aashraya-crest.svg`), rebuild and redeploy.
+- When the service worker file itself changes, raise `VERSION` in `public/sw.js` so installed apps drop the old cache.
+- The daily job (`/api/cron/daily`) now also sends "leaving soon" reminders for residents who gave notice.
+
 ## 4. Backups (the free Supabase plan has none)
 - **Make a backup any time:** `npm run backup` → `backups/<timestamp>/` (every table, the login accounts and all uploaded files, with checksums).
 - **Check one is intact:** `npm run restore -- backups/<folder> --check`.

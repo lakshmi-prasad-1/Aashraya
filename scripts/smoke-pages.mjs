@@ -78,6 +78,9 @@ try {
     [`/o/${slug}/settings`, "Resident types", "settings"],
     [`/o/${slug}/team`, "Add a team member", "team"],
     [`/o/${slug}/receipts/${payId}`, "Payment receipt", "receipt"],
+    [`/o/${slug}/enquiries`, "Add an enquiry", "enquiries"],
+    [`/o/${slug}/utilities`, "Enter the bill", "utility bills"],
+    [`/o/${slug}/reports?report=profit`, "Profit by building", "profit report"],
   ];
   for (const [path, needle, label] of pages) {
     const r = await get(path, owner_c);

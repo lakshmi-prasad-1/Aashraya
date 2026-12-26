@@ -163,7 +163,7 @@ export function AppShell({
       <main id="main-content" className={`mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10 print:max-w-none print:p-0 ${hasBottomNav ? "pb-24 lg:pb-10" : ""}`}>{children}</main>
 
       {hasBottomNav ? (
-        <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white lg:hidden print:hidden">
+        <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
           <ul className="mx-auto flex max-w-xl">
             {bottomNav!.map((i) => {
               const active = isActive(i);

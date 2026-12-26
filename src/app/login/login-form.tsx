@@ -36,14 +36,14 @@ export function LoginForm({ notice }: { notice?: string }) {
         </button>
       </div>
 
-      <div className="[&>button]:w-full">
+      <div className="pt-1 [&>button]:w-full">
         <SubmitButton pendingText="Signing in…">Sign in</SubmitButton>
       </div>
 
-      <p className="flex items-start gap-2.5 rounded-lg bg-zinc-100 px-3.5 py-3 text-sm leading-5 text-zinc-600">
-        <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
-        Forgot your password? Ask your owner or administrator to reset it.
-      </p>
+      <div className="space-y-1.5 pt-2 text-center text-sm leading-6 text-zinc-600 lg:text-left">
+        <p>Forgot your password? Ask your owner or administrator to reset it.</p>
+        <p className="text-xs text-zinc-500">After 5 wrong passwords the account is locked for 15 minutes.</p>
+      </div>
     </ActionForm>
   );
 }

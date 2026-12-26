@@ -12,6 +12,14 @@ export type ReceiptPdfInput = {
   note?: string | null;
   receivedBy?: string | null;
   reversedText?: string | null;
+  /** Phone and similar one-line contact text printed under the address. */
+  contactLine?: string | null;
+  /** "Pay rent by UPI to name@bank" */
+  upiLine?: string | null;
+  /** The owner's own message at the bottom (rules, bank details, thanks). */
+  footerNote?: string | null;
+  /** PNG bytes of the Aashraya crest, printed small at the bottom. */
+  logoPng?: Uint8Array | null;
 };
 
 /** Standard PDF fonts only cover Western characters. Anything else becomes "?" instead of crashing the download. */
@@ -80,6 +88,7 @@ export async function buildReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arra
 
   center(input.orgName, bold, 17); y -= 18;
   for (const l of wrap(regular, S(regular, input.buildingLine), 10, CW)) { center(l, regular, 10, grey); y -= 13; }
+  if (input.contactLine) { center(input.contactLine, regular, 10, grey); y -= 13; }
   y -= 4; center("PAYMENT RECEIPT", bold, 11.5); y -= 12; rule(); y -= 22;
 
   if (input.reversedText) {
@@ -124,8 +133,26 @@ export async function buildReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arra
     ensure(ls.length * 14);
     for (const l of ls) { page.drawText(l, { x: M, y, size: 10, font: regular, color: grey }); y -= 14; }
   }
+  if (input.upiLine) {
+    ensure(18);
+    page.drawText(S(regular, input.upiLine), { x: M, y, size: 10, font: regular, color: black });
+    y -= 16;
+  }
+  if (input.footerNote) {
+    const ls = wrap(regular, S(regular, input.footerNote), 10, CW);
+    ensure(ls.length * 14);
+    for (const l of ls) { page.drawText(l, { x: M, y, size: 10, font: regular, color: grey }); y -= 14; }
+  }
   y -= 18;
-  ensure(30);
+  ensure(44);
+  if (input.logoPng) {
+    try {
+      const logo = await pdf.embedPng(input.logoPng);
+      page.drawImage(logo, { x: M, y: y - 26, width: 26, height: 26 });
+      page.drawText("Issued with Aashraya", { x: M + 34, y: y - 17, size: 8.5, font: regular, color: grey });
+      y -= 40;
+    } catch { /* a bad logo file must never stop a receipt */ }
+  }
   page.drawText(S(regular, `Received by ${input.receivedBy ?? "-"}. This is a computer-generated receipt.`), { x: M, y, size: 9, font: regular, color: grey });
 
   pdf.setTitle(S(regular, `Receipt ${input.receiptNo}`));

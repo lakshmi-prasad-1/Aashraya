@@ -1,5 +1,6 @@
 import { Badge, ButtonLink, Card, PageHeader, SectionTitle, th, td } from "@/components/kit";
 import { Disclosure } from "@/components/disclosure";
+import { cancelNotice, giveNotice } from "@/features/growth/actions";
 import { Icon } from "@/components/icons";
 import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
 import Link from "next/link";
@@ -174,6 +175,21 @@ export default async function ResidentPage({
         </div>
       ) : null}
 
+      {active && resident.planned_leave_on ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p>
+            <span className="font-semibold">Leaving on {formatDate(resident.planned_leave_on)}.</span>{" "}
+            Gave notice on {formatDate(resident.notice_on)}.{resident.notice_note ? ` ${resident.notice_note}` : ""}
+            {resident.planned_leave_on < today ? " The leaving date has passed: check them out when they have left." : ""}
+          </p>
+          {canManage ? (
+            <ActionForm action={cancelNotice} hidden={{ slug, residentId }}>
+              <SmallButton pendingText="Cancelling…" confirm="Cancel this notice? They will stay.">Cancel notice</SmallButton>
+            </ActionForm>
+          ) : null}
+        </div>
+      ) : null}
+
       <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-2">
         <a href="#details" className={sectionLink}>Details</a>
         <a href="#bed" className={sectionLink}>Bed</a>
@@ -183,8 +199,19 @@ export default async function ResidentPage({
 
       {canManage && active ? (
         <div className="mb-6">
-          <Disclosure title="More" hint="Check out">
-            <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Check out</h2>
+          <Disclosure title="More" hint="Notice and check out">
+            <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Notice to leave</h2>
+            <p className="mt-1 text-sm leading-6 text-zinc-600">
+              When a resident says they will leave, record the date. The managers are told, and you are reminded 3 days before. {resident.planned_leave_on ? "Saving again changes the date." : ""}
+            </p>
+            <ActionForm action={giveNotice} hidden={{ slug, residentId }} className="mt-3 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Will leave on" name="leaveOn" type="date" min={resident.join_date} defaultValue={resident.planned_leave_on ?? addDays(today, 30)} required />
+                <Field label="Note" name="note" optional maxLength={300} defaultValue={resident.notice_note ?? ""} placeholder="e.g. Job moved to another city" />
+              </div>
+              <SubmitButton pendingText="Saving…">{resident.planned_leave_on ? "Change leaving date" : "Save notice"}</SubmitButton>
+            </ActionForm>
+            <h2 className="mt-8 border-t border-zinc-100 pt-6 font-display text-xl font-medium tracking-tight text-zinc-900">Check out</h2>
             <p className="mt-1 text-sm leading-6 text-zinc-600">
               Ends the stay and the fee plans, and cancels dues for periods that have not started. {canFeesView && outstanding > 0 ? <b className="text-red-700">This resident still owes {formatMoney(outstanding, cur)}.</b> : null}
               {canFeesView && Number(balance.deposit_balance) > 0 ? ` Deposit of ${formatMoney(balance.deposit_balance, cur)} is still held. Refund or deduct it below.` : ""}

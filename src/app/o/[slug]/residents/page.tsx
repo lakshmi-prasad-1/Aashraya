@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatMoney, todayIn } from "@/lib/format";
+import { formatDate, formatMoney, todayIn } from "@/lib/format";
 import { parsePageNumber, parsePageSize, ROW_PAGE_SIZES } from "@/lib/pagination";
 import { ButtonLink, EmptyState, PageHeader, Pagination, TableCard, th } from "@/components/kit";
 import { Icon } from "@/components/icons";
@@ -40,10 +40,16 @@ export default async function ResidentsPage({
     p_limit: pageSize, p_offset: offset, p_today: todayIn(org.timezone),
   });
 
-  const [searchRes, buildings, types] = await Promise.all([
+  const [searchRes, buildings, types, leaving] = await Promise.all([
     searchPage((page - 1) * pageSize),
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("resident_types").select("id, name").eq("organization_id", org.id),
+    // people who have given notice (only on the first page of the default view, where it is useful)
+    page === 1 && status === "active" && !q
+      ? supabase.from("residents").select("id, full_name, code, building_id, planned_leave_on")
+          .eq("organization_id", org.id).eq("status", "active").not("planned_leave_on", "is", null)
+          .order("planned_leave_on").limit(8)
+      : Promise.resolve({ data: null }),
   ]);
   const rows = searchRes.data ?? [];
   if (searchRes.error) console.error("residents list failed", searchRes.error);
@@ -81,6 +87,22 @@ export default async function ResidentsPage({
           </>
         ) : null}
       />
+
+      {(leaving.data ?? []).length > 0 ? (
+        <section aria-label="Leaving soon" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <h2 className="text-sm font-semibold text-amber-900">Leaving soon</h2>
+          <ul className="mt-1 divide-y divide-amber-100 text-sm">
+            {(leaving.data ?? []).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 py-1.5">
+                <Link href={`/o/${slug}/residents/${r.id}`} className="font-medium text-zinc-900 underline-offset-2 hover:underline">{r.full_name} <span className="font-normal text-zinc-600">{r.code}</span></Link>
+                <span className={r.planned_leave_on! < todayIn(org.timezone) ? "font-semibold text-red-700" : "text-amber-900"}>
+                  {r.planned_leave_on! < todayIn(org.timezone) ? "Was due to leave " : "Leaves "}{formatDate(r.planned_leave_on)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <form className="mb-4 flex flex-wrap items-center gap-2">
         {status !== "active" ? <input type="hidden" name="status" value={status} /> : null}

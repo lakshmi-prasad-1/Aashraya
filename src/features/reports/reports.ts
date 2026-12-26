@@ -75,6 +75,21 @@ async function lookups(ctx: ReportContext, orderBy: "id" | "code" = "id") {
 
 export const REPORTS: ReportDef[] = [
   {
+    key: "profit",
+    title: "Profit by building",
+    description: "Money collected minus money spent, for each building. Salaries and costs that belong to no one building are on one shared line (owners only).",
+    usesRange: true,
+    run: async (ctx) => {
+      const { data, error } = await ctx.supabase.rpc("profit_by_building", { p_org: ctx.orgId, p_from: ctx.from, p_to: ctx.to });
+      if (error) throw new Error(error.message);
+      const lines = (data ?? []).filter((r) => !ctx.building || r.building_id === ctx.building);
+      const rows: CsvCell[][] = lines.map((r) => [r.building_name, num(r.collected), num(r.spent), num(r.net)]);
+      const sum = (i: number) => Math.round(rows.reduce((s, r) => s + Number(r[i]), 0) * 100) / 100;
+      if (rows.length > 1) rows.push(["Total", sum(1), sum(2), sum(3)]);
+      return { columns: ["Building", "Collected", "Spent", "Net"], rows, note: "Cash basis: payments received minus expenses and salaries paid in these dates. Deposits are not income." };
+    },
+  },
+  {
     key: "occupancy",
     title: "Occupancy and vacancy",
     description: "Every bed with its status and who is in it today.",

@@ -85,6 +85,13 @@ export async function createResident(_prev: FormState, formData: FormData): Prom
     const { error: stayError } = await supabase.rpc("check_in", { p_resident: resident.id, p_bed: bedId.data, p_start: v.joinDate });
     if (stayError) notice = `?notice=${encodeURIComponent(`Saved, but the bed could not be assigned: ${dbError(stayError)}`)}`;
   }
+  // added from an enquiry: mark that enquiry as joined (a failure here must never lose the resident that was just saved)
+  const enquiryId = uuid.safeParse(formData.get("enquiryId") || undefined);
+  if (enquiryId.success) {
+    const { error: linkError } = await supabase.rpc("link_enquiry_resident", { p_enquiry: enquiryId.data, p_resident: resident.id });
+    if (linkError) console.error("could not link enquiry to resident", linkError.message);
+    revalidatePath(`/o/${slug}/enquiries`);
+  }
   revalidatePath(`/o/${slug}/residents`);
   redirect(`/o/${slug}/residents/${resident.id}${notice}`);
 }

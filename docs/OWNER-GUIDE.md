@@ -25,6 +25,12 @@ After 5 wrong passwords in a row the login is locked for 15 minutes.
 | Handle a complaint | **Complaints** → open it → assign someone → update the status → add the cost |
 | Give a resident their own login | The resident → Resident login |
 | Download data for Excel | **Reports** → pick a report → Download CSV |
+| See which building makes money | **Reports** → **Profit by building** (money collected minus money spent; salaries and shared costs on one line) |
+| Note down someone who asked about a bed | **Enquiries** → Add an enquiry. Set a follow-up date, and press **Add as resident** when they join |
+| A resident says they will leave | The resident → **More** → Notice to leave. You are reminded 3 days before; then check them out |
+| Split the electricity or water bill | **Utility bills**: enter the bill, check who pays what, confirm. Each resident gets their share as a due |
+| Put your phone number, address and UPI ID on receipts | **Settings** → Organization |
+| Use it like an app on my phone | See **docs/INSTALL-ON-PHONE.md** (Chrome: Install app. iPhone: Share → Add to Home Screen) |
 
 ## Rules that keep your numbers right
 - **Nothing is deleted or silently edited.** A wrong payment is *reversed* (with a reason) and re-entered. A wrong expense is *voided* and re-entered. Fees are corrected with a discount, waiver or penalty. Every change is recorded with who did it and when.

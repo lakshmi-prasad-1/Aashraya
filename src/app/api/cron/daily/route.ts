@@ -23,6 +23,11 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ ok: false }, { status: 500 });
   // fees set to extend themselves get their next period before it starts
   const extended = await admin.rpc("extend_fee_dues");
+  // reminders for residents who are about to leave (or whose leaving date passed without a check-out)
+  const exits = await admin.rpc("generate_exit_reminders");
   const pruned = await admin.rpc("prune_housekeeping");
-  return NextResponse.json({ ok: true, notificationsSent: data, duesAdded: extended.error ? null : extended.data, pruned: pruned.error ? null : pruned.data });
+  return NextResponse.json({
+    ok: true, notificationsSent: data, duesAdded: extended.error ? null : extended.data,
+    exitReminders: exits.error ? null : exits.data, pruned: pruned.error ? null : pruned.data,
+  });
 }

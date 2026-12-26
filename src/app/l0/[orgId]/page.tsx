@@ -2,10 +2,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { setOrganizationStatus } from "../actions";
+import { setOrganizationStatus, updateOrganizationPlan } from "../actions";
+import { PLANS } from "@/lib/plans";
 import { AddMemberForm, ResetPasswordForm } from "./member-forms";
 import { Badge, Card, PageHeader, SectionTitle } from "@/components/kit";
-import { SmallButton } from "@/components/ui";
+import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 import { ACTIVE_STATUS_TONE, toneOf } from "@/lib/status";
 
 export const metadata = { title: "Organization" };
@@ -16,8 +17,9 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
   if (!z.string().uuid().safeParse(orgId).success) notFound();
 
   const supabase = await createClient();
-  const [orgRes, membersRes] = await Promise.all([
-    supabase.from("organizations").select("id, name, address, city, state, pincode, expected_building_count, avg_strength, status").eq("id", orgId).maybeSingle(),
+  const [orgRes, bedsRes, membersRes] = await Promise.all([
+    supabase.from("organizations").select("id, name, address, city, state, pincode, expected_building_count, avg_strength, status, plan, plan_until, bed_limit").eq("id", orgId).maybeSingle(),
+    supabase.from("beds").select("id", { count: "exact", head: true }).eq("organization_id", orgId).is("archived_at", null),
     supabase
       .from("org_members")
       .select("id, status, profiles(id, login_id, full_name), roles(name)")
@@ -52,6 +54,21 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           </>
         }
       />
+
+      <SectionTitle hint="What this owner has agreed to. Nothing is charged here; the notice and the bed limit are what the owner sees.">Plan</SectionTitle>
+      <Card>
+        <ActionForm action={updateOrganizationPlan} hidden={{ orgId: org.id }} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Select label="Plan" name="plan" defaultValue={org.plan}>
+              {PLANS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+            <Field label="Plan ends on" name="planUntil" type="date" optional defaultValue={org.plan_until ?? ""} hint="The owner sees a notice in the last 7 days and after it ends. Empty means no end date." />
+            <Field label="Bed limit" name="bedLimit" inputMode="numeric" optional defaultValue={org.bed_limit != null ? String(org.bed_limit) : ""}
+              hint={`Empty means no limit. This organization has ${bedsRes.count ?? 0} beds now.`} />
+          </div>
+          <SubmitButton pendingText="Saving…">Save plan</SubmitButton>
+        </ActionForm>
+      </Card>
 
       <SectionTitle hint="Everyone who can sign in to this organization.">Logins ({members?.length ?? 0})</SectionTitle>
       <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">

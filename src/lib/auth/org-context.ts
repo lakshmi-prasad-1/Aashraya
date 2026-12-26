@@ -12,6 +12,9 @@ export type OrgInfo = {
   status: string;
   currency: string;
   timezone: string;
+  plan: string;
+  plan_until: string | null;
+  bed_limit: number | null;
 };
 
 type OrgContextRow = { org: OrgInfo; permissions: string[]; role: string | null; unread: number; open_complaints: number | null; pending_requests: number | null };

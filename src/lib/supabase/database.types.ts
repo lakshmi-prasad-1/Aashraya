@@ -379,6 +379,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"enquiries": {
+                  Row: {
+                    "budget": number | null,"building_id": string | null,"created_at": string,"created_by": string | null,"expected_join_on": string | null,"follow_up_on": string | null,"id": string,"lost_reason": string | null,"name": string,"notes": string | null,"organization_id": string,"phone": string | null,"resident_id": string | null,"source": string,"status": string,"token_amount": number | null,"updated_at": string,"visit_on": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "budget"?: number | null,"building_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"expected_join_on"?: string | null,"follow_up_on"?: string | null,"id"?: string,"lost_reason"?: string | null,"name": string,"notes"?: string | null,"organization_id": string,"phone"?: string | null,"resident_id"?: string | null,"source"?: string,"status"?: string,"token_amount"?: number | null,"updated_at"?: string,"visit_on"?: string | null
+                  }
+                  Update: {
+                    "budget"?: number | null,"building_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"expected_join_on"?: string | null,"follow_up_on"?: string | null,"id"?: string,"lost_reason"?: string | null,"name"?: string,"notes"?: string | null,"organization_id"?: string,"phone"?: string | null,"resident_id"?: string | null,"source"?: string,"status"?: string,"token_amount"?: number | null,"updated_at"?: string,"visit_on"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "enquiries_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "enquiries_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "enquiries_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "enquiries_resident_id_fkey"
+      columns: ["resident_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id"]
+    },{
+      foreignKeyName: "enquiries_resident_id_fkey"
+      columns: ["resident_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"expense_categories": {
                   Row: {
                     "archived_at": string | null,"created_at": string,"id": string,"name": string,"organization_id": string,"sort_order": number
@@ -759,14 +803,14 @@ isOneToOne: false
                   ]
                 },"organizations": {
                   Row: {
-                    "address": string | null,"avg_strength": number | null,"city": string | null,"created_at": string,"created_by": string | null,"currency": string,"expected_building_count": number | null,"id": string,"name": string,"pincode": string | null,"slug": string,"state": string | null,"status": string,"timezone": string,"updated_at": string
+                    "address": string | null,"avg_strength": number | null,"bed_limit": number | null,"city": string | null,"created_at": string,"created_by": string | null,"currency": string,"expected_building_count": number | null,"id": string,"name": string,"phone": string | null,"pincode": string | null,"plan": string,"plan_until": string | null,"receipt_note": string | null,"slug": string,"state": string | null,"status": string,"timezone": string,"updated_at": string,"upi_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"avg_strength"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name": string,"pincode"?: string | null,"slug": string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"avg_strength"?: number | null,"bed_limit"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name": string,"phone"?: string | null,"pincode"?: string | null,"plan"?: string,"plan_until"?: string | null,"receipt_note"?: string | null,"slug": string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string,"upi_id"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"avg_strength"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name"?: string,"pincode"?: string | null,"slug"?: string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"avg_strength"?: number | null,"bed_limit"?: number | null,"city"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency"?: string,"expected_building_count"?: number | null,"id"?: string,"name"?: string,"phone"?: string | null,"pincode"?: string | null,"plan"?: string,"plan_until"?: string | null,"receipt_note"?: string | null,"slug"?: string,"state"?: string | null,"status"?: string,"timezone"?: string,"updated_at"?: string,"upi_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1095,14 +1139,14 @@ isOneToOne: false
                   ]
                 },"residents": {
                   Row: {
-                    "address": string | null,"alt_phone": string | null,"archived_at": string | null,"building_id": string,"code": string | null,"created_at": string,"custom": NonNullable<Json>,"full_name": string,"guardian_name": string | null,"guardian_phone": string | null,"id": string,"join_date": string,"left_on": string | null,"notes": string | null,"organization_id": string,"phone": string | null,"resident_type_id": string,"status": string,"updated_at": string
+                    "address": string | null,"alt_phone": string | null,"archived_at": string | null,"building_id": string,"code": string | null,"created_at": string,"custom": NonNullable<Json>,"full_name": string,"guardian_name": string | null,"guardian_phone": string | null,"id": string,"join_date": string,"left_on": string | null,"notes": string | null,"notice_note": string | null,"notice_on": string | null,"organization_id": string,"phone": string | null,"planned_leave_on": string | null,"resident_type_id": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id": string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name": string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"organization_id": string,"phone"?: string | null,"resident_type_id": string,"status"?: string,"updated_at"?: string
+                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id": string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name": string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"notice_note"?: string | null,"notice_on"?: string | null,"organization_id": string,"phone"?: string | null,"planned_leave_on"?: string | null,"resident_type_id": string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id"?: string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name"?: string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"organization_id"?: string,"phone"?: string | null,"resident_type_id"?: string,"status"?: string,"updated_at"?: string
+                    "address"?: string | null,"alt_phone"?: string | null,"archived_at"?: string | null,"building_id"?: string,"code"?: string | null,"created_at"?: string,"custom"?: NonNullable<Json>,"full_name"?: string,"guardian_name"?: string | null,"guardian_phone"?: string | null,"id"?: string,"join_date"?: string,"left_on"?: string | null,"notes"?: string | null,"notice_note"?: string | null,"notice_on"?: string | null,"organization_id"?: string,"phone"?: string | null,"planned_leave_on"?: string | null,"resident_type_id"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1407,6 +1451,76 @@ isOneToOne: false
       referencedColumns: ["id","building_id"]
     }
                   ]
+                },"utility_bill_shares": {
+                  Row: {
+                    "amount": number,"assignment_id": string | null,"bill_id": string,"days": number,"resident_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"assignment_id"?: string | null,"bill_id": string,"days": number,"resident_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"assignment_id"?: string | null,"bill_id"?: string,"days"?: number,"resident_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "utility_bill_shares_bill_id_fkey"
+      columns: ["bill_id"]
+isOneToOne: false
+      referencedRelation: "utility_bills"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "utility_bill_shares_resident_id_fkey"
+      columns: ["resident_id"]
+isOneToOne: false
+      referencedRelation: "resident_balances"
+      referencedColumns: ["resident_id"]
+    },{
+      foreignKeyName: "utility_bill_shares_resident_id_fkey"
+      columns: ["resident_id"]
+isOneToOne: false
+      referencedRelation: "residents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"utility_bills": {
+                  Row: {
+                    "building_id": string,"created_at": string,"created_by": string | null,"due_on": string,"id": string,"kind": string,"label": string,"note": string | null,"organization_id": string,"period_end": string,"period_start": string,"residents_count": number,"room_id": string | null,"split_mode": string,"total_amount": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "building_id": string,"created_at"?: string,"created_by"?: string | null,"due_on": string,"id"?: string,"kind": string,"label": string,"note"?: string | null,"organization_id": string,"period_end": string,"period_start": string,"residents_count": number,"room_id"?: string | null,"split_mode": string,"total_amount": number
+                  }
+                  Update: {
+                    "building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string,"id"?: string,"kind"?: string,"label"?: string,"note"?: string | null,"organization_id"?: string,"period_end"?: string,"period_start"?: string,"residents_count"?: number,"room_id"?: string | null,"split_mode"?: string,"total_amount"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "utility_bills_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "utility_bills_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    },{
+      foreignKeyName: "utility_bills_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "utility_bills_room_id_building_id_fkey"
+      columns: ["room_id","building_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id","building_id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1623,6 +1737,9 @@ isOneToOne: false
 "_due_outstanding":
 { Args: { "p_due": string }; Returns: number
                            },
+"_enquiry_access":
+{ Args: { "p_building": string,"p_org": string }; Returns: undefined
+                           },
 "_generate_dues":
 { Args: { "p_assignment": string,"p_skip"?: number,"p_terms": number }; Returns: number
                            },
@@ -1659,6 +1776,9 @@ isOneToOne: false
 "_notify_members":
 { Args: { "p_body": string,"p_building": string,"p_dedupe": string,"p_exclude": string,"p_kind": string,"p_link": string,"p_org": string,"p_perm": string,"p_title": string }; Returns: undefined
                            },
+"_org_today":
+{ Args: { "p_org": string }; Returns: string
+                           },
 "_owner_orgs":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -1677,6 +1797,14 @@ isOneToOne: false
 "_term_row":
 { Args: { "p_amount": number,"p_anchor": string,"p_basis": string,"p_due_day": number,"p_every": number,"p_first": string,"p_k": number,"p_offset": number,"p_shift": number,"p_start": string,"p_unit": string }; Returns: {
               "amt": number,"due": string,"part": boolean,"pe": string,"ps": string,"skip": boolean
+            }[]
+                           },
+"_utility_check":
+{ Args: { "p_building": string,"p_end": string,"p_mode": string,"p_room": string,"p_start": string,"p_total": number }; Returns: string
+                           },
+"_utility_split":
+{ Args: { "p_building": string,"p_end": string,"p_mode": string,"p_room": string,"p_start": string,"p_total": number }; Returns: {
+              "days": number,"resident_id": string,"share": number
             }[]
                            },
 "add_adjustment":
@@ -1709,6 +1837,9 @@ isOneToOne: false
 "can_access_staff":
 { Args: { "p_staff": string }; Returns: boolean
                            },
+"cancel_notice":
+{ Args: { "p_resident": string }; Returns: undefined
+                           },
 "check_in":
 { Args: { "p_bed": string,"p_resident": string,"p_start": string }; Returns: string
                            },
@@ -1723,6 +1854,9 @@ isOneToOne: false
                            },
 "create_custom_role":
 { Args: { "p_keys": (string)[],"p_name": string,"p_org": string }; Returns: string
+                           },
+"create_enquiry":
+{ Args: { "p_budget": number,"p_building": string,"p_expected_join_on": string,"p_follow_up_on": string,"p_name": string,"p_notes": string,"p_org": string,"p_phone": string,"p_source": string }; Returns: string
                            },
 "create_fee_assignment":
 { Args: { "p_amount": number,"p_label": string,"p_options"?: Json,"p_plan": string,"p_resident": string,"p_start": string,"p_terms": number }; Returns: string
@@ -1745,14 +1879,23 @@ isOneToOne: false
 "effective_billing_rule":
 { Args: { "p_building": string,"p_org": string }; Returns: Json
                            },
+"enquiry_summary":
+{ Args: { "p_org": string }; Returns: Json
+                           },
 "extend_fee_dues":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "fees_overview":
 { Args: { "p_month_start": string,"p_org": string,"p_today": string }; Returns: Json
                            },
+"generate_exit_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "generate_overdue_notifications":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"give_notice":
+{ Args: { "p_leave_on": string,"p_note"?: string,"p_resident": string }; Returns: undefined
                            },
 "has_permission":
 { Args: { "org": string,"perm": string }; Returns: boolean
@@ -1765,6 +1908,9 @@ isOneToOne: false
                            },
 "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"link_enquiry_resident":
+{ Args: { "p_enquiry": string,"p_resident": string }; Returns: undefined
                            },
 "login_locked_until":
 { Args: { "p_login": string }; Returns: string
@@ -1802,6 +1948,11 @@ isOneToOne: false
 "preview_billing":
 { Args: { "p_amount": number,"p_building": string,"p_options"?: Json,"p_org": string,"p_plan"?: string,"p_start": string,"p_terms"?: number }; Returns: {
               "amount": number,"due_date": string,"part": boolean,"period_end": string,"period_start": string,"term_no": number
+            }[]
+                           },
+"profit_by_building":
+{ Args: { "p_from": string,"p_org": string,"p_to": string }; Returns: {
+              "building_id": string,"building_name": string,"collected": number,"net": number,"spent": number
             }[]
                            },
 "prune_housekeeping":
@@ -1872,11 +2023,22 @@ isOneToOne: false
 "set_role_permissions":
 { Args: { "p_keys": (string)[],"p_role": string }; Returns: undefined
                            },
+"split_utility_bill":
+{ Args: { "p_building": string,"p_due_on": string,"p_end": string,"p_kind": string,"p_label": string,"p_mode": string,"p_note"?: string,"p_room": string,"p_start": string,"p_total": number }; Returns: string
+                           },
 "transfer_bed":
 { Args: { "p_date": string,"p_new_bed": string,"p_resident": string }; Returns: string
                            },
+"update_enquiry":
+{ Args: { "p_expected_join_on": string,"p_follow_up_on": string,"p_id": string,"p_lost_reason": string,"p_notes": string,"p_status": string,"p_token_amount": number,"p_visit_on": string }; Returns: undefined
+                           },
 "update_staff_profile":
 { Args: { "p_building_ids": (string)[],"p_full_name": string,"p_job_title": string,"p_joining_date": string,"p_leaving_date": string,"p_notes"?: string,"p_phone": string,"p_staff": string,"p_status": string }; Returns: undefined
+                           },
+"utility_split_preview":
+{ Args: { "p_building": string,"p_end": string,"p_mode": string,"p_room": string,"p_start": string,"p_total": number }; Returns: {
+              "code": string,"days": number,"full_name": string,"resident_id": string,"room_label": string,"share": number
+            }[]
                            },
 "void_expense":
 { Args: { "p_expense": string,"p_reason": string }; Returns: undefined
