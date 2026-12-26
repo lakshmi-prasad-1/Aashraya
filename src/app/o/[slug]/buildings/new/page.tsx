@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/kit";
 import { BuildingWizard } from "./wizard";
+
+export const metadata = { title: "Add building" };
 
 export default async function NewBuildingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -19,10 +22,11 @@ export default async function NewBuildingPage({ params }: { params: Promise<{ sl
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Add a building</h1>
-      <p className="mb-6 mt-1 text-sm text-zinc-600">
-        Sketch the rough layout now: floors, rooms and beds. Every floor and room can be different, and you can rename, add or remove anything afterwards.
-      </p>
+      <PageHeader
+        back={{ href: `/o/${slug}`, label: "All buildings" }}
+        title="Add building"
+        subtitle="Set up floors, rooms and beds. You can change anything later."
+      />
       <BuildingWizard slug={slug} categories={categories ?? []} />
     </>
   );

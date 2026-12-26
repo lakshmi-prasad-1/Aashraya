@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ImportForm } from "./import-form";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/kit";
 
+export const metadata = { title: "Import residents" };
+
 export default async function ImportResidentsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { org, can } = await getOrgContext(slug);
@@ -19,16 +21,16 @@ export default async function ImportResidentsPage({ params }: { params: Promise<
     <>
       <PageHeader
         back={{ href: `/o/${slug}/residents`, label: "Residents" }}
-        title="Import residents from a spreadsheet"
-        subtitle="Moving from a notebook or Excel? Fill in the template, save it as CSV and upload it. We check every row first and show you the problems. Nothing is saved until you press Import, and then everything is saved together or not at all."
+        title="Import residents"
+        subtitle="Fill the template, save as CSV, upload. We check every row first. Nothing is saved until you press Import."
         actions={<ButtonLink href={`/o/${slug}/residents/import/template`} variant="secondary" icon="download">Download template</ButtonLink>}
       />
-      <p className="mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        <b>Columns:</b> Name (required), Phone, Alt phone, Guardian name, Guardian phone, Address, Join date, Type, Room, Bed, Notes.
+      <p className="mb-4 text-sm leading-6 text-zinc-600">
+        <span className="font-medium text-zinc-800">Columns:</span> Name (required), Phone, Alt phone, Guardian name, Guardian phone, Address, Join date, Type, Room, Bed, Notes.
         Room and Bed must match a bed already set up in the building. Fees and deposits are added afterwards.
       </p>
       {(buildings.data ?? []).length === 0 ? (
-        <EmptyState icon="building" title="Create a building first">Residents are added to a building, so set one up before importing.</EmptyState>
+        <EmptyState icon="building" title="Add a building first" action={{ label: "Add building", href: `/o/${slug}/buildings/new` }}>Residents are added to a building, so set one up before importing.</EmptyState>
       ) : (
         <ImportForm slug={slug} buildings={buildings.data ?? []} types={types.data ?? []} />
       )}

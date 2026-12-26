@@ -23,7 +23,7 @@ export async function loadReceipt(supabase: SupabaseClient<Database>, orgId: str
     supabase.from("buildings").select("name, address").eq("id", payment.building_id).single(),
     supabase.from("payment_allocations").select("due_id, amount").eq("payment_id", paymentId),
     payment.received_by ? supabase.from("profiles").select("full_name").eq("id", payment.received_by).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("attachments").select("id, file_name").eq("organization_id", orgId).eq("entity_type", "payment").eq("entity_id", paymentId).is("archived_at", null).maybeSingle(),
+    supabase.from("attachments").select("id, file_name").eq("organization_id", orgId).eq("entity_type", "payment").eq("entity_id", paymentId).is("archived_at", null).limit(1).maybeSingle(),
   ]);
   const allocs = allocations.data ?? [];
   const dueIds = allocs.map((a) => a.due_id);

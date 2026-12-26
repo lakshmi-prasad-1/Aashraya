@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createAccount, deleteAccount } from "@/lib/auth/accounts";
+import { createAccount, deleteAccount, revokeSessions } from "@/lib/auth/accounts";
+import { passwordSchema } from "@/lib/auth/login-id";
+import { uuid } from "@/lib/validation";
 import type { FormState } from "@/app/login/actions";
 
 const optionalInt = z
@@ -117,7 +119,7 @@ async function addMemberTo(
 export async function addMember(_prev: FormState, formData: FormData): Promise<FormState> {
   await requirePlatformAdmin();
 
-  const orgId = z.string().uuid().safeParse(formData.get("orgId"));
+  const orgId = uuid.safeParse(formData.get("orgId"));
   if (!orgId.success) return { error: "Invalid organization" };
   const roleName = String(formData.get("role") ?? "");
 
@@ -135,25 +137,33 @@ export async function addMember(_prev: FormState, formData: FormData): Promise<F
 
 export async function setOrganizationStatus(formData: FormData) {
   await requirePlatformAdmin();
-  const orgId = z.string().uuid().parse(formData.get("orgId"));
-  const status = z.enum(["active", "suspended"]).parse(formData.get("status"));
+  const orgId = uuid.safeParse(formData.get("orgId"));
+  const status = z.enum(["active", "suspended"]).safeParse(formData.get("status"));
+  if (!orgId.success || !status.success) return; // a form action cannot show a message; an invalid request changes nothing
 
   const admin = createAdminClient();
-  await admin.from("organizations").update({ status }).eq("id", orgId);
-  revalidatePath(`/l0/${orgId}`);
+  const { data, error } = await admin.from("organizations").update({ status: status.data }).eq("id", orgId.data).select("id");
+  if (error || !data?.length) {
+    console.error("setOrganizationStatus failed:", error?.message ?? "organization not found");
+    throw new Error("Could not change the organization's status. Please try again.");
+  }
+  revalidatePath(`/l0/${orgId.data}`);
   revalidatePath("/l0");
 }
 
 export async function resetMemberPassword(_prev: FormState, formData: FormData): Promise<FormState> {
   await requirePlatformAdmin();
-  const profileId = z.string().uuid().safeParse(formData.get("profileId"));
-  const password = z.string().min(8, "Password must be at least 8 characters").max(72).safeParse(formData.get("password"));
+  const profileId = uuid.safeParse(formData.get("profileId"));
+  const password = passwordSchema.safeParse(formData.get("password"));
   if (!profileId.success) return { error: "Invalid user" };
   if (!password.success) return { error: password.error.issues[0].message };
 
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(profileId.data, { password: password.data });
   if (error) return { error: "Could not reset the password" };
-  await admin.from("profiles").update({ must_change_password: true }).eq("id", profileId.data);
+  const { error: flagError } = await admin.from("profiles").update({ must_change_password: true }).eq("id", profileId.data);
+  if (flagError) return { error: "The password was changed, but the user could not be asked to choose a new one. Please try again." };
+  // sessions are revoked by revokeSessions(userId)
+  await revokeSessions(profileId.data);
   return { success: "Password reset. They must choose a new one at next login." };
 }

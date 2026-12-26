@@ -32,6 +32,9 @@
     "verify:search": "node --env-file=.env.local scripts/verify-search.mjs",
     "verify:roles": "node --env-file=.env.local scripts/verify-roles.mjs",
     "verify:auditui": "node --env-file=.env.local scripts/verify-audit-ui.mjs",
+    "verify:billing": "node --env-file=.env.local scripts/verify-billing.mjs",
+    "verify:billingui": "node --env-file=.env.local scripts/verify-billing-ui.mjs",
+    "verify:perf": "node --env-file=.env.local scripts/verify-performance.mjs",
     "verify:phase6": "node --env-file=.env.local scripts/verify-phase6.mjs"
   },
   "dependencies": {

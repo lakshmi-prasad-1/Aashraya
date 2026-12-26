@@ -1,4 +1,4 @@
-import { parseCsv } from "../../lib/csv";
+import { parseCsvWithLines } from "../../lib/csv";
 
 export const MAX_IMPORT_ROWS = 500;
 export const MAX_IMPORT_BYTES = 1_000_000;
@@ -76,7 +76,7 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 export function analyzeImport(csv: string, ctx: ImportContext): ImportAnalysis {
   const empty = (fatal: string): ImportAnalysis => ({ fatal, ignoredColumns: [], rows: [], validCount: 0, errorCount: 0 });
   if (csv.length > MAX_IMPORT_BYTES) return empty("The file is too large (limit 1 MB).");
-  const table = parseCsv(csv);
+  const { rows: table, lineNumbers } = parseCsvWithLines(csv);
   if (table.length === 0) return empty("The file is empty.");
 
   const header = table[0];
@@ -105,7 +105,7 @@ export function analyzeImport(csv: string, ctx: ImportContext): ImportAnalysis {
   const rows: ParsedRow[] = [];
 
   body.forEach((r, idx) => {
-    const row = idx + 1;
+    const row = lineNumbers[idx + 1]; // the line in the spreadsheet, so messages match what the person sees
     const errors: string[] = [];
     const warnings: string[] = [];
     const name = cell(r, "name");

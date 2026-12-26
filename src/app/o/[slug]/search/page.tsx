@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, todayIn } from "@/lib/format";
-import { Badge, Card, EmptyState, PageHeader } from "@/components/kit";
+import { Badge, EmptyState, PageHeader } from "@/components/kit";
 import { Icon } from "@/components/icons";
-import { STATUS_LABEL, STATUS_TONE } from "@/features/complaints/constants";
+import { COMPLAINT_STATUS_LABEL, COMPLAINT_STATUS_TONE, toneOf } from "@/lib/status";
+
+export const metadata = { title: "Search" };
 
 const PER_GROUP = 8;
 
@@ -15,15 +17,15 @@ const plain = (s: string) => s.replace(/[%_,()*\\"'`;]/g, " ").replace(/\s+/g, "
 function Group({ title, count, href, children }: { title: string; count?: number; href?: string; children: ReactNode }) {
   return (
     <section className="mb-6">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-base font-semibold">{title}{count !== undefined ? <span className="ml-2 text-sm font-normal text-zinc-400">{count}</span> : null}</h2>
-        {href ? <Link href={href} className="text-sm font-medium text-blue-700 hover:underline">See all →</Link> : null}
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-medium text-zinc-900">{title}{count !== undefined ? <span className="ml-2 font-sans text-sm font-normal text-zinc-500">{count}</span> : null}</h2>
+        {href ? <Link href={href} className="inline-flex min-h-10 items-center text-sm font-medium text-blue-700 hover:underline">See all</Link> : null}
       </div>
       <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">{children}</ul>
     </section>
   );
 }
-const row = "flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50";
+const row = "flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50";
 
 export default async function SearchPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string }> }) {
   const { slug } = await params;
@@ -36,10 +38,10 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   if (term.length < 2) {
     return (
       <>
-        <PageHeader title="Search" subtitle="Find a resident, complaint, staff member, receipt, expense or building." />
+        <PageHeader title="Search" subtitle="Search residents, staff, receipts and more" />
         <SearchBox slug={slug} q={q} />
         <EmptyState icon="search" title="What are you looking for?">
-          Type at least two letters. For residents you can use a name, a phone number (any format), a room number, a guardian&apos;s name or a code like R0012. Try <b>ravi 101</b>.
+          Type at least two letters. Residents can be found by name, phone number, room number, guardian name or a code like R0012. Try <b>ravi 101</b>.
         </EmptyState>
       </>
     );
@@ -79,7 +81,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader title="Search" subtitle={`${total ? "Results" : "No results"} for “${q}”`} />
+      <PageHeader title="Search" subtitle={`${total ? "Results" : "No results"} for "${q}"`} />
       <SearchBox slug={slug} q={q} />
       {total === 0 ? (
         <EmptyState icon="search" title="Nothing found">Try fewer words, or just a phone number or room number.</EmptyState>
@@ -91,13 +93,12 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
             <li key={r.id}>
               <Link href={`${base}/residents/${r.id}`} className={row}>
                 <span className="min-w-0">
-                  <span className="block truncate font-medium text-zinc-900">{r.full_name} <span className="text-xs font-normal text-zinc-400">{r.code}</span></span>
-                  <span className="block truncate text-xs text-zinc-500">{[r.room_label ? `Room ${r.room_label} · Bed ${r.bed_label}` : "No bed", r.phone].filter(Boolean).join(" · ")}</span>
+                  <span className="block truncate font-medium text-zinc-900">{r.full_name} <span className="text-sm font-normal text-zinc-500">{r.code}</span></span>
+                  <span className="block truncate text-sm text-zinc-600">{[r.room_label ? `Room ${r.room_label} · Bed ${r.bed_label}` : "No bed", r.phone].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="flex items-center gap-2">
-                  {r.status === "left" ? <Badge>Left</Badge> : null}
-                  {Number(r.overdue ?? 0) > 0 ? <Badge tone="bad">{formatMoney(r.overdue, org.currency)} overdue</Badge> : null}
-                  <Icon name="chevron" className="h-4 w-4 text-zinc-300" />
+                  {Number(r.overdue ?? 0) > 0 ? <Badge tone="bad">{formatMoney(r.overdue, org.currency)} overdue</Badge> : r.status === "left" ? <Badge>Left</Badge> : null}
+                  <Icon name="chevron" className="h-4 w-4 text-zinc-400" />
                 </span>
               </Link>
             </li>
@@ -109,8 +110,8 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         <Group title="Complaints" href={`${base}/complaints?status=all`}>
           {(complaints.data ?? []).map((c) => (
             <li key={c.id}><Link href={`${base}/complaints/${c.id}`} className={row}>
-              <span className="min-w-0"><span className="block truncate font-medium">{c.title}</span><span className="text-xs text-zinc-500">{c.complaint_no}</span></span>
-              <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
+              <span className="min-w-0"><span className="block truncate font-medium">{c.title}</span><span className="text-sm text-zinc-600">{c.complaint_no}</span></span>
+              <Badge tone={toneOf(COMPLAINT_STATUS_TONE, c.status)}>{COMPLAINT_STATUS_LABEL[c.status] ?? c.status}</Badge>
             </Link></li>
           ))}
         </Group>
@@ -120,7 +121,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         <Group title="Receipts and payments">
           {payRows.map((p) => (
             <li key={p.id}><Link href={`${base}/receipts/${p.id}`} className={row}>
-              <span className="min-w-0"><span className="block truncate font-medium">{p.receipt_no} · {payName.get(p.resident_id) ?? "Resident"}</span><span className="text-xs text-zinc-500">{formatDate(p.paid_on)}{p.reference ? ` · ${p.reference}` : ""}</span></span>
+              <span className="min-w-0"><span className="block truncate font-medium">{p.receipt_no} · {payName.get(p.resident_id) ?? "Resident"}</span><span className="text-sm text-zinc-600">{formatDate(p.paid_on)}{p.reference ? ` · ${p.reference}` : ""}</span></span>
               <span className="flex items-center gap-2">{p.reversed_at ? <Badge tone="bad">Reversed</Badge> : null}<span className="font-medium">{formatMoney(p.amount, org.currency)}</span></span>
             </Link></li>
           ))}
@@ -131,8 +132,8 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         <Group title="Staff">
           {(staff.data ?? []).map((s) => (
             <li key={s.id}><Link href={`${base}/staff/${s.id}`} className={row}>
-              <span className="min-w-0"><span className="block truncate font-medium">{s.full_name}</span><span className="text-xs text-zinc-500">{[s.job_title, s.phone].filter(Boolean).join(" · ")}</span></span>
-              <Icon name="chevron" className="h-4 w-4 text-zinc-300" />
+              <span className="min-w-0"><span className="block truncate font-medium">{s.full_name}</span><span className="text-sm text-zinc-600">{[s.job_title, s.phone].filter(Boolean).join(" · ")}</span></span>
+              <Icon name="chevron" className="h-4 w-4 text-zinc-400" />
             </Link></li>
           ))}
         </Group>
@@ -142,7 +143,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         <Group title="Expenses" href={`${base}/expenses`}>
           {(expenses.data ?? []).map((e) => (
             <li key={e.id}><Link href={`${base}/expenses?month=${e.expense_date.slice(0, 7)}`} className={row}>
-              <span className="min-w-0"><span className="block truncate font-medium">{e.title}</span><span className="text-xs text-zinc-500">{formatDate(e.expense_date)}{e.vendor ? ` · ${e.vendor}` : ""}</span></span>
+              <span className="min-w-0"><span className="block truncate font-medium">{e.title}</span><span className="text-sm text-zinc-600">{formatDate(e.expense_date)}{e.vendor ? ` · ${e.vendor}` : ""}</span></span>
               <span className="flex items-center gap-2">{e.voided_at ? <Badge>Voided</Badge> : null}<span className="font-medium">{formatMoney(e.amount, org.currency)}</span></span>
             </Link></li>
           ))}
@@ -153,13 +154,12 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
         <Group title="Buildings">
           {(buildings.data ?? []).map((b) => (
             <li key={b.id}><Link href={`${base}/buildings/${b.id}`} className={row}>
-              <span className="min-w-0"><span className="block truncate font-medium">{b.name}</span><span className="truncate text-xs text-zinc-500">{[b.code, b.address].filter(Boolean).join(" · ")}</span></span>
-              <Icon name="chevron" className="h-4 w-4 text-zinc-300" />
+              <span className="min-w-0"><span className="block truncate font-medium">{b.name}</span><span className="block truncate text-sm text-zinc-600">{[b.code, b.address].filter(Boolean).join(" · ")}</span></span>
+              <Icon name="chevron" className="h-4 w-4 text-zinc-400" />
             </Link></li>
           ))}
         </Group>
       ) : null}
-      <Card className="border-zinc-100 bg-zinc-50 shadow-none"><p className="text-xs text-zinc-500">You only see results from buildings and areas you have access to.</p></Card>
     </>
   );
 }
@@ -167,8 +167,8 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
 function SearchBox({ slug, q }: { slug: string; q: string }) {
   return (
     <form action={`/o/${slug}/search`} className="relative mb-6 max-w-xl">
-      <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-      <input name="q" defaultValue={q} autoFocus aria-label="Search everything" placeholder="Search residents, rooms, phones, complaints, receipts…" className="w-full border bg-white py-3 pl-9 pr-3 text-base shadow-sm" />
+      <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+      <input name="q" defaultValue={q} autoFocus aria-label="Search everything" placeholder="Search residents, rooms, phones, receipts" className="w-full border bg-white py-3 pl-9 pr-3 text-base" />
     </form>
   );
 }

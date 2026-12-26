@@ -12,7 +12,9 @@ export async function markNotificationsRead(_prev: FormState, formData: FormData
   const slug = String(formData.get("slug"));
   const one = z.string().uuid().safeParse(formData.get("id"));
   const supabase = await createClient();
-  const { error } = await supabase.rpc("mark_notifications_read", { p_ids: one.success ? [one.data] : (undefined as unknown as string[]) });
+  // "mark all" only touches the organization on screen (the unread badge counts one organization)
+  const org = one.success ? null : (await supabase.from("organizations").select("id").eq("slug", slug).maybeSingle()).data;
+  const { error } = await supabase.rpc("mark_notifications_read", one.success ? { p_ids: [one.data] } : { p_org: org?.id });
   if (error) return { error: dbError(error) };
   revalidatePath(`/o/${slug}`, "layout");
   return { success: one.success ? "Marked as read" : "All caught up" };

@@ -74,7 +74,7 @@ describe("analyzeImport", () => {
         "Clash,9999999999,,,103,A\n", // 11 same bed as row 10
       ctx,
     );
-    const msg = (i: number) => a.rows[i - 1].errors.join(" | ");
+    const msg = (i: number) => a.rows[i - 1].errors.join(" | "); // i = data row; spreadsheet line = i + 1
     expect(msg(1)).toMatch(/Name is missing/);
     expect(msg(2)).toMatch(/can only have digits/);
     expect(msg(3)).toMatch(/scientific notation/);
@@ -86,7 +86,7 @@ describe("analyzeImport", () => {
     expect(msg(9)).toMatch(/does not include a stay/);
     expect(a.rows[9].errors).toEqual([]);
     expect(a.rows[9].data?.bed_id).toBe("b103A");
-    expect(msg(11)).toMatch(/also given to row 10/);
+    expect(msg(11)).toMatch(/also given to row 11/);
     expect(a.validCount).toBe(1);
     expect(a.errorCount).toBe(10);
     expect(a.rows.filter((r) => r.errors.length).every((r) => r.data === null)).toBe(true);
@@ -96,7 +96,7 @@ describe("analyzeImport", () => {
     const a = analyzeImport(H + "Ravi,9000000001,,,,\nSibling,9000000002,,,,\nSibling 2,9000000002,,,,\nSibling,9000000002,,,,\n", ctx);
     expect(a.rows[0].warnings.join()).toMatch(/already belongs/);
     expect(a.rows[0].errors).toEqual([]);
-    expect(a.rows[2].warnings.join()).toMatch(/Same phone number as row 2/);
+    expect(a.rows[2].warnings.join()).toMatch(/Same phone number as row 3/);
     expect(a.rows[2].errors).toEqual([]);
     expect(a.rows[3].errors.join()).toMatch(/duplicate/);
   });
@@ -108,5 +108,11 @@ describe("analyzeImport", () => {
   it("handles quoted commas and newlines in addresses", () => {
     const a = analyzeImport('Name,Address\n"Last, First","12 Road,\nCity"\n', ctx);
     expect(a.rows[0].data).toMatchObject({ full_name: "Last, First", address: "12 Road,\nCity" });
+  });
+
+  it("reports real spreadsheet line numbers even when blank lines were skipped", () => {
+    const a = analyzeImport(H + "\nRavi,9000000001,,,,\n\n,9000000002,,,,\n", ctx);
+    expect(a.rows.map((r) => r.row)).toEqual([3, 5]);
+    expect(a.rows[1].label).toBe("(row 5)");
   });
 });

@@ -1,35 +1,41 @@
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { timeAgo } from "@/lib/format";
-import { Badge, EmptyState, PageHeader } from "@/components/kit";
+import { EmptyState, PageHeader } from "@/components/kit";
 import { Icon, type IconName } from "@/components/icons";
 import { MarkReadButton } from "./mark-read";
 import { NotificationLink } from "./notification-link";
+
+export const metadata = { title: "Notifications" };
 
 const ICON: Record<string, IconName> = { complaint_new: "tool", complaint_assigned: "tool", resident_new: "users", overdue_digest: "alert" };
 
 export default async function NotificationsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { org } = await getOrgContext(slug);
+  const { org, unread: unreadTotal } = await getOrgContext(slug);
   const supabase = await createClient();
-  const { data } = await supabase.from("notifications").select("*").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabase.from("notifications").select("id, kind, title, body, link, read_at, created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100);
+  if (error) console.error("notifications failed", error);
   const list = data ?? [];
-  const unread = list.filter((n) => !n.read_at).length;
+  // the unread count from the organization context covers more than the 100 shown
+  const unread = Math.max(unreadTotal, list.filter((n) => !n.read_at).length);
 
   return (
     <>
       <PageHeader
         title="Notifications"
-        subtitle={unread ? `${unread} unread` : "You are all caught up."}
+        subtitle={unread ? `${unread} unread` : "No unread notifications."}
         actions={unread ? <MarkReadButton slug={slug} label="Mark all as read" /> : null}
       />
-      {list.length === 0 ? (
-        <EmptyState icon="info" title="Nothing yet">New complaints, new residents and a daily summary of overdue fees will show up here.</EmptyState>
+      {error ? (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load notifications. Please refresh.</p>
+      ) : list.length === 0 ? (
+        <EmptyState icon="info" title="No notifications">New complaints, new residents and a daily summary of overdue rent show here.</EmptyState>
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
           {list.map((n) => (
-            <li key={n.id} className={`flex items-start gap-3 px-4 py-3.5 ${n.read_at ? "" : "bg-blue-50/50"}`}>
-              <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${n.read_at ? "bg-zinc-100 text-zinc-500" : "bg-blue-100 text-blue-700"}`}>
+            <li key={n.id} className={`flex flex-wrap items-start gap-3 px-4 py-3.5 sm:flex-nowrap ${n.read_at ? "" : "bg-blue-50/50"}`}>
+              <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${n.read_at ? "bg-zinc-100 text-zinc-600" : "bg-blue-100 text-blue-700"}`}>
                 <Icon name={ICON[n.kind] ?? "info"} className="h-[18px] w-[18px]" />
               </span>
               <div className="min-w-0 flex-1">
@@ -41,13 +47,12 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
                       href={`/o/${slug}${n.link}`}
                       unread={!n.read_at}
                     >
-                      <span className="font-medium text-zinc-900 hover:text-blue-700 hover:underline">{n.title}</span>
+                      <span className={`inline-flex min-h-10 items-center text-zinc-900 hover:text-blue-700 hover:underline ${n.read_at ? "font-medium" : "font-bold"}`}>{n.title}</span>
                     </NotificationLink>
-                  ) : <span className="font-medium">{n.title}</span>}
-                  {!n.read_at ? <Badge tone="brand">New</Badge> : null}
+                  ) : <span className={n.read_at ? "font-medium" : "font-bold"}>{n.title}</span>}
                 </div>
                 {n.body ? <p className="text-sm text-zinc-600">{n.body}</p> : null}
-                <p className="mt-0.5 text-xs text-zinc-400">{timeAgo(n.created_at)}</p>
+                <p className="mt-0.5 text-xs text-zinc-600">{timeAgo(n.created_at)}</p>
               </div>
               {!n.read_at ? <MarkReadButton slug={slug} id={n.id} label="Mark read" /> : null}
             </li>

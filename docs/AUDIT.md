@@ -32,7 +32,7 @@ Now one flexible search over **name, resident code, phone / alternate / guardian
 - A **global search** (sidebar box, phone top bar) also finds complaints, staff, receipts (by number or UPI reference), expenses and buildings.
 
 **Decision: SQL function instead of a search library.** It is exact, respects permissions automatically and needs no extra service.
-It scans residents per query, which is instant up to several thousand residents. If an owner passes ~10,000 residents, add a `pg_trgm` index (one migration).
+It scans residents per query. After the access-rule rewrite (section 7) it answers in under 0.3 s at 212 residents. If an owner passes ~10,000 residents, add a `pg_trgm` index (one migration).
 
 ## 3. Flow questions and the decisions made
 
@@ -91,3 +91,19 @@ It scans residents per query, which is instant up to several thousand residents.
 - Never add up rows in the app: use SQL totals, because API lists are capped at 1000.
 - Show timestamps with `formatTimestamp(…, org.timezone)`, never by cutting the ISO text.
 - New tables: row level security on, no anonymous grants, `npm run verify:phase8` includes the security audit that will catch it.
+
+## 7. Performance rule found with realistic data (Dec 2026)
+
+With 212 residents, 3,045 dues and 1,908 payments the dashboard, fees overview and two report downloads hit the 8 second
+statement limit. Cause: every policy called `has_permission(org, 'x')` / `can_access_building(building)` once **per row**, and those
+are SECURITY DEFINER functions that Postgres cannot inline (3 to 6 lookups each).
+
+- Migration `20261226000001_rls_performance.sql` rewrote every policy to `org IN (select _perm_orgs('x'))` and
+  `building IN (select _building_ids())`. These sub-selects do not depend on the row, so Postgres runs them once per query.
+  Timings went from 6 to 47 s down to 0.2 to 1.4 s (`npm run verify:perf`).
+- **Rule for new policies: use the set form above, never `has_permission()` / `can_access_building()` on row columns.** Those
+  helpers are still fine inside database functions, where they run once per call.
+- `my_org_context(slug)` returns the organization, the user's permissions, role, unread count and sidebar counts in one call;
+  pages no longer ask for permissions one at a time.
+- Test data for this: `node --env-file=.env.local scripts/seed-test-org.mjs` (test organization only, adds rows, never deletes).
+

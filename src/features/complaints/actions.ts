@@ -8,11 +8,11 @@ import { dbError } from "@/lib/db-error";
 import { saveAttachment } from "@/lib/storage/attachments";
 import { validateUploadedFile } from "@/lib/storage/validation";
 import { parseAmount } from "@/features/fees/parse";
+import { uuid } from "@/lib/validation";
 import type { FormState } from "@/app/login/actions";
 import { CATEGORIES, PRIORITIES } from "./constants";
 
-const uuid = z.string().uuid();
-const optionalUuid = z.string().uuid().nullable();
+const optionalUuid = uuid.nullable();
 const refresh = (slug: string) => revalidatePath(`/o/${slug}`, "layout");
 
 export async function createComplaint(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -43,11 +43,11 @@ export async function createComplaint(_prev: FormState, formData: FormData): Pro
     const { data: row } = await supabase.from("complaints").select("organization_id, building_id").eq("id", id).maybeSingle();
     if (row) {
       const saved = await saveAttachment({ supabase, orgId: row.organization_id, buildingId: row.building_id, entityType: "complaint", entityId: id, label: "Photo", file: photo });
-      if (!saved.ok) { refresh(slug); return { success: `Complaint saved (photo upload failed: ${saved.error}).|${id}` }; }
+      if (!saved.ok) { refresh(slug); return { success: `Complaint saved (photo upload failed: ${saved.error}).|${id}`, id }; }
     }
   }
   refresh(slug);
-  return { success: `Complaint saved.|${id}` };
+  return { success: `Complaint saved.|${id}`, id };
 }
 
 export async function setComplaintStatus(_prev: FormState, formData: FormData): Promise<FormState> {

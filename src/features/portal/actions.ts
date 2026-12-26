@@ -53,5 +53,5 @@ export async function requestMyBedChange(_prev: FormState, formData: FormData): 
   });
   if (error) return { error: dbError(error) };
   revalidatePath("/me");
-  return { success: "Your room-change request has been sent to the property team." };
+  return { success: "Your room change request has been sent to the property team." };
 }

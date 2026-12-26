@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { authErrorMessage } from "@/lib/auth/auth-errors";
 import { loginIdToEmail, loginIdSchema, passwordSchema } from "@/lib/auth/login-id";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
@@ -39,7 +40,7 @@ export async function createAccount(input: NewAccount): Promise<Result<{ id: str
     email_confirm: true,
   });
   if (authError || !created.user) {
-    return { ok: false, error: authError?.message ?? "Could not create the login" };
+    return { ok: false, error: authErrorMessage(authError, "Could not create the login") };
   }
 
   const { error: profileError } = await admin.from("profiles").insert({
@@ -62,4 +63,18 @@ export async function createAccount(input: NewAccount): Promise<Result<{ id: str
 export async function deleteAccount(userId: string) {
   const admin = createAdminClient();
   await admin.auth.admin.deleteUser(userId); // profile row cascades from auth.users
+}
+
+/**
+ * Signs the user out everywhere (used after an administrator resets their password).
+ * Returns whether it worked; a failure never blocks the reset itself.
+ */
+export async function revokeSessions(userId: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin.rpc("revoke_user_sessions" as never, { p_user: userId } as never);
+    return !error;
+  } catch {
+    return false;
+  }
 }

@@ -28,8 +28,9 @@
   --color-blue-800: #294435;
   --color-blue-900: #20372c;
 
-  --shadow-card: 0 1px 2px rgb(38 43 32 / 0.035), 0 8px 24px -16px rgb(38 43 32 / 0.18);
-  --shadow-pop: 0 20px 50px -22px rgb(27 43 33 / 0.3);
+  /* Elevation: a hairline card shadow plus a border. Nothing lifts on hover. */
+  --shadow-card: 0 1px 2px rgb(38 43 32 / 0.06);
+  --shadow-pop: 0 1px 2px rgb(38 43 32 / 0.06);
 }
 
 :root {
@@ -46,10 +47,36 @@ html {
 body {
   min-height: 100vh;
   background: var(--background);
-  background-image: radial-gradient(ellipse at 85% 0%, rgb(226 232 215 / 0.28), transparent 34rem);
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Sign-in pages: a faint grid on the brand panel and a short entrance for the form card. */
+.auth-panel {
+  background-color: #1d382b;
+  background-image:
+    radial-gradient(120% 80% at 0% 0%, rgb(82 123 88 / 0.35), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgb(230 235 217 / 0.08), transparent 60%),
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+}
+.auth-rise {
+  animation: auth-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.auth-rise-delay {
+  animation-delay: 120ms;
+}
+@keyframes auth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @layer base {
@@ -63,7 +90,7 @@ body {
   select,
   textarea {
     min-height: 2.75rem;
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
     border-color: var(--color-zinc-300);
     background-color: #fff;
     transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
@@ -107,7 +134,7 @@ body {
     padding-block: 0.5rem;
   }
   th {
-    font-weight: 600;
+    font-weight: 500;
   }
   tbody tr + tr {
     border-top: 1px solid var(--color-zinc-100);

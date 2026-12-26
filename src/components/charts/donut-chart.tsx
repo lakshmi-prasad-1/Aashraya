@@ -36,7 +36,7 @@ export function DonutChart({
         <svg viewBox="0 0 120 120" className="h-24 w-24 text-zinc-200" aria-hidden="true">
           <circle cx="60" cy="60" r="44" fill="none" stroke="currentColor" strokeWidth="14" strokeDasharray="6 6" />
         </svg>
-        <p className="mt-3 text-sm text-zinc-500">{emptyText}</p>
+        <p className="mt-3 text-sm text-zinc-600">{emptyText}</p>
       </div>
     );
   }
@@ -71,15 +71,9 @@ export function DonutChart({
                 d={d}
                 fill={slice.color}
                 opacity={dimmed ? 0.35 : 1}
-                className="cursor-pointer transition-all duration-150 outline-none"
-                tabIndex={0}
-                role="button"
-                aria-label={`${slice.label}: ${formatVal(slice.value)} (${slice.percent.toFixed(1)}%)`}
+                className="transition-opacity duration-150"
                 onMouseEnter={() => setActiveKey(slice.key)}
                 onMouseLeave={() => setActiveKey(null)}
-                onFocus={() => setActiveKey(slice.key)}
-                onBlur={() => setActiveKey(null)}
-                onClick={() => setActiveKey((prev) => (prev === slice.key ? null : slice.key))}
               >
                 <title>{`${slice.label}: ${formatVal(slice.value)} (${slice.percent.toFixed(1)}%)`}</title>
               </path>
@@ -89,13 +83,13 @@ export function DonutChart({
 
         {variant === "donut" ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-7 text-center">
-            <span className="line-clamp-1 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <span className="line-clamp-1 text-xs font-medium text-zinc-600">
               {active ? active.label : centerLabel}
             </span>
             <span className="mt-0.5 font-display text-lg font-semibold leading-tight text-zinc-900">
               {active ? formatCompact(active.value) : formatCompact(total)}
             </span>
-            <span className="mt-0.5 text-[11px] font-medium text-zinc-500">
+            <span className="mt-0.5 text-xs font-medium text-zinc-600">
               {active ? `${active.percent.toFixed(1)}%` : `${slices.length} ${slices.length === 1 ? "group" : "groups"}`}
             </span>
           </div>
@@ -121,11 +115,11 @@ export function DonutChart({
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: slice.color }} />
                   <span className="truncate font-medium text-zinc-800">{slice.label}</span>
-                  {slice.meta ? <span className="hidden truncate text-xs text-zinc-400 sm:inline">· {slice.meta}</span> : null}
+                  {slice.meta ? <span className="hidden truncate text-xs text-zinc-500 sm:inline">· {slice.meta}</span> : null}
                 </span>
                 <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
                   <span className="font-semibold text-zinc-900">{formatVal(slice.value)}</span>
-                  <span className="w-11 text-right text-xs text-zinc-500">{slice.percent.toFixed(0)}%</span>
+                  <span className="w-11 text-right text-xs text-zinc-600">{slice.percent.toFixed(0)}%</span>
                 </span>
               </button>
             </li>

@@ -5,11 +5,10 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createAccount, deleteAccount } from "@/lib/auth/accounts";
+import { createAccount, deleteAccount, revokeSessions } from "@/lib/auth/accounts";
 import { loginIdSchema, passwordSchema } from "@/lib/auth/login-id";
+import { uuid } from "@/lib/validation";
 import type { FormState } from "@/app/login/actions";
-
-const uuid = z.string().uuid();
 
 /** Confirms the caller may manage this resident (permission + building access) before any privileged work. */
 async function authorize(residentId: string) {
@@ -67,7 +66,10 @@ export async function resetResidentPassword(_prev: FormState, formData: FormData
   if (!link) return { error: "This resident has no login." };
   const { error } = await admin.auth.admin.updateUserById(link.profile_id, { password: password.data });
   if (error) return { error: "Could not reset the password." };
-  await admin.from("profiles").update({ must_change_password: true }).eq("id", link.profile_id);
+  const { error: flagError } = await admin.from("profiles").update({ must_change_password: true }).eq("id", link.profile_id);
+  if (flagError) return { error: "The password was changed, but the resident could not be asked to choose a new one. Please try again." };
+  // sessions are revoked by revokeSessions(userId)
+  await revokeSessions(link.profile_id);
   revalidatePath(`/o/${slug}/residents/${resident.id}`);
   return { success: "Password reset. The resident must choose a new one at next sign-in." };
 }

@@ -5,7 +5,7 @@ import { logout } from "@/app/login/actions";
 import { formatDate, formatMoney, formatTimestamp } from "@/lib/format";
 import { Badge, Card, EmptyState, SectionTitle, StatCard } from "@/components/kit";
 import { Icon } from "@/components/icons";
-import { STATUS_LABEL, STATUS_TONE } from "@/features/complaints/constants";
+import { COMPLAINT_STATUS_LABEL, COMPLAINT_STATUS_TONE, REQUEST_STATUS_TONE, toneOf } from "@/lib/status";
 import { MyComplaintForm } from "./complaint-form";
 import { MyProfile } from "./profile-form";
 import { BedChangeForm } from "./bed-change-form";
@@ -57,7 +57,9 @@ const portalSchema = z.object({
 });
 type Portal = z.infer<typeof portalSchema>;
 const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other" };
-const REQUEST_STATUS_TONE = { pending: "warn", approved: "good", declined: "bad" } as const;
+const REQUEST_STATUS_LABEL = { pending: "Pending", approved: "Approved", declined: "Declined" } as const;
+
+export const metadata = { title: "My portal" };
 
 export default async function MePage() {
   const user = await requireUser();
@@ -80,37 +82,36 @@ export default async function MePage() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-200/80 bg-white/90 shadow-sm shadow-zinc-900/[0.025] backdrop-blur-xl">
+      <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-sm"><Icon name="building" className="h-5 w-5" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-700 text-white"><Icon name="building" className="h-5 w-5" /></span>
             <div className="min-w-0 leading-tight">
               <div className="truncate text-sm font-semibold">{p.resident.organization}</div>
-              <div className="truncate text-xs text-zinc-500">{typeof building === "string" ? building : "Resident portal"}</div>
+              <div className="truncate text-xs text-zinc-600">{typeof building === "string" ? building : "Resident portal"}</div>
             </div>
           </div>
-          <form action={logout}><button className="flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100"><Icon name="logout" className="h-4 w-4" />Sign out</button></form>
+          <form action={logout}><button className="flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100"><Icon name="logout" className="h-4 w-4" />Sign out</button></form>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-blue-700">{p.resident.organization}</p>
         <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">Hello, {displayName.split(" ")[0]}</h1>
 
         <MyProfile fields={p.resident.fields} />
 
         {p.balance ? (
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatCard label="Overdue" value={formatMoney(p.balance.overdue, cur)} tone={Number(p.balance.overdue) > 0 ? "bad" : "default"} note={Number(p.balance.overdue) > 0 ? "Please pay soon" : "Nothing overdue"} />
-            <StatCard label="Coming up" value={formatMoney(p.balance.upcoming, cur)} note={Number(p.balance.credit) > 0 ? `Advance paid ${formatMoney(p.balance.credit, cur)}` : "Not yet due"} />
+            <StatCard label="Overdue" value={formatMoney(p.balance.overdue, cur)} tone={Number(p.balance.overdue) > 0 ? "bad" : "default"} note={Number(p.balance.overdue) > 0 ? undefined : "Nothing overdue"} />
+            <StatCard label="Not yet due" value={formatMoney(p.balance.upcoming, cur)} note={Number(p.balance.credit) > 0 ? `Paid in advance ${formatMoney(p.balance.credit, cur)}` : undefined} />
             <StatCard label="Deposit" value={formatMoney(p.balance.deposit, cur)} />
           </div>
         ) : null}
 
         {p.dues ? (
           <>
-            <SectionTitle hint="What has been charged to you.">Your fees</SectionTitle>
-            {p.dues.length === 0 ? <EmptyState icon="receipt" title="No fees yet">Fees will appear here once the management adds them.</EmptyState> : (
+            <SectionTitle>Rent due</SectionTitle>
+            {p.dues.length === 0 ? <EmptyState icon="receipt" title="No fees yet">Fees show here once your property adds them.</EmptyState> : (
               <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
                 {p.dues.map((d, i) => {
                   const owed = Number(d.outstanding);
@@ -119,9 +120,14 @@ export default async function MePage() {
                     <li key={i} className="flex items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">{d.label}</div>
-                        <div className="text-xs text-zinc-500">Due {formatDate(d.due_date)} · {formatMoney(d.amount, cur)}{Number(d.adjustment) ? ` (adjusted ${formatMoney(d.adjustment, cur)})` : ""}</div>
+                        <div className="text-sm text-zinc-600">Due {formatDate(d.due_date)} · {formatMoney(d.amount, cur)}{Number(d.adjustment) ? ` (adjusted ${formatMoney(d.adjustment, cur)})` : ""}</div>
                       </div>
-                      {owed <= 0 ? <Badge tone="good">Paid</Badge> : <Badge tone={overdue ? "bad" : "warn"}>{overdue ? "Overdue " : "Pay "}{formatMoney(owed, cur)}</Badge>}
+                      {owed <= 0 ? <span className="shrink-0 text-sm text-zinc-600">Paid</span> : (
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-semibold text-zinc-900">{formatMoney(owed, cur)}</div>
+                          {overdue ? <div className="text-xs font-medium text-red-700">Overdue</div> : null}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -132,13 +138,13 @@ export default async function MePage() {
 
         {p.payments ? (
           <>
-            <SectionTitle hint="Every payment the management has recorded for you.">Your payments</SectionTitle>
-            {p.payments.length === 0 ? <p className="text-sm text-zinc-500">No payments recorded yet.</p> : (
+            <SectionTitle>Your payments</SectionTitle>
+            {p.payments.length === 0 ? <p className="text-sm text-zinc-600">No payments recorded yet.</p> : (
               <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
                 {p.payments.map((x) => (
                   <li key={x.receipt_no} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div><div className="text-sm font-medium">Receipt {x.receipt_no}</div><div className="text-xs text-zinc-500">{formatDate(x.paid_on)} · {METHOD[x.method] ?? x.method}</div></div>
-                    <div className="text-right">{x.reversed ? <Badge tone="bad">Reversed</Badge> : null}<div className={`text-sm font-semibold ${x.reversed ? "text-zinc-400 line-through" : ""}`}>{formatMoney(x.amount, cur)}</div></div>
+                    <div><div className="text-sm font-medium">Receipt {x.receipt_no}</div><div className="text-sm text-zinc-600">{formatDate(x.paid_on)} · {METHOD[x.method] ?? x.method}</div></div>
+                    <div className="text-right">{x.reversed ? <div className="text-xs text-zinc-500">Reversed</div> : null}<div className={`text-sm font-semibold ${x.reversed ? "text-zinc-500 line-through" : ""}`}>{formatMoney(x.amount, cur)}</div></div>
                   </li>
                 ))}
               </ul>
@@ -148,16 +154,16 @@ export default async function MePage() {
 
         {p.documents ? (
           <>
-            <SectionTitle hint="Files your property has shared with you.">My documents</SectionTitle>
-            {p.documents.length === 0 ? <p className="text-sm text-zinc-500">No documents have been shared yet.</p> : (
+            <SectionTitle>My documents</SectionTitle>
+            {p.documents.length === 0 ? <p className="text-sm text-zinc-600">No documents have been shared yet.</p> : (
               <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
                 {p.documents.map((document) => (
                   <li key={document.id} className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{document.label || "Document"}</div>
-                      <div className="truncate text-xs text-zinc-500">{document.file_name} · {formatTimestamp(document.created_at)}</div>
+                      <div className="truncate text-sm text-zinc-600">{document.file_name} · {formatTimestamp(document.created_at)}</div>
                     </div>
-                    <a href={`/me/documents/${document.id}`} target="_blank" rel="noreferrer" className="shrink-0 text-sm font-medium text-blue-700 underline">Open</a>
+                    <a href={`/me/documents/${document.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 shrink-0 items-center text-sm font-medium text-blue-700 underline">Open</a>
                   </li>
                 ))}
               </ul>
@@ -167,14 +173,14 @@ export default async function MePage() {
 
         {p.announcements ? (
           <>
-            <SectionTitle hint="Updates shared by your property team.">Notices</SectionTitle>
-            {p.announcements.length === 0 ? <p className="text-sm text-zinc-500">There are no new notices.</p> : (
+            <SectionTitle>Notices</SectionTitle>
+            {p.announcements.length === 0 ? <p className="text-sm text-zinc-600">There are no new notices.</p> : (
               <ul className="space-y-3">
                 {p.announcements.map((announcement) => (
                   <li key={announcement.id} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
                     <h2 className="text-sm font-semibold text-zinc-900">{announcement.title}</h2>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-zinc-700">{announcement.body}</p>
-                    <p className="mt-3 text-xs text-zinc-400">{formatTimestamp(announcement.created_at)}</p>
+                    <p className="mt-3 text-sm text-zinc-600">{formatTimestamp(announcement.created_at)}</p>
                   </li>
                 ))}
               </ul>
@@ -184,47 +190,46 @@ export default async function MePage() {
 
         {p.bed_change_requests ? (
           <>
-            <SectionTitle hint="Ask the property team to review a room or bed move.">Room or bed change</SectionTitle>
+            <SectionTitle hint="Ask the property team to review a room or bed move.">Room change requests</SectionTitle>
             {p.bed_change_requests.length > 0 ? (
               <ul className="mb-4 space-y-3">
                 {p.bed_change_requests.map((request) => (
                   <li key={request.id} className="rounded-xl border border-zinc-200 bg-white p-4 shadow-card">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium">{request.preferred_room || "Room/bed change requested"}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{request.preferred_room || "Room or bed change"}</p>
                         <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-600">{request.reason}</p>
                       </div>
-                      <Badge tone={REQUEST_STATUS_TONE[request.status]}>{request.status}</Badge>
+                      <Badge tone={toneOf(REQUEST_STATUS_TONE, request.status)}>{REQUEST_STATUS_LABEL[request.status]}</Badge>
                     </div>
                     {request.manager_note ? <p className="mt-3 border-t border-zinc-100 pt-3 text-sm text-zinc-600">Property team: {request.manager_note}</p> : null}
-                    <p className="mt-2 text-xs text-zinc-400">{formatTimestamp(request.created_at)}</p>
+                    <p className="mt-2 text-sm text-zinc-600">{formatTimestamp(request.created_at)}</p>
                   </li>
                 ))}
               </ul>
             ) : null}
             {p.bed_change_requests.some((request) => request.status === "pending")
-              ? <p className="text-sm text-zinc-500">Your request is pending. You can submit another after the property team reviews it.</p>
+              ? <p className="text-sm text-zinc-600">Your request is pending. You can submit another after the property team reviews it.</p>
               : <Card><BedChangeForm /></Card>}
           </>
         ) : null}
 
         {p.complaints ? (
           <>
-            <SectionTitle hint="Ask the property team for help or report a maintenance issue.">Help & maintenance</SectionTitle>
+            <SectionTitle hint="Ask the property team for help or report a maintenance issue.">Help and maintenance</SectionTitle>
             <Card><MyComplaintForm /></Card>
             {p.complaints.length > 0 ? (
               <ul className="mt-4 divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
                 {p.complaints.map((c) => (
                   <li key={c.no} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0"><div className="truncate text-sm font-medium">{c.title}</div><div className="text-xs text-zinc-500">{c.no} · {formatTimestamp(c.created_at)}</div></div>
-                    <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
+                    <div className="min-w-0"><div className="truncate text-sm font-medium">{c.title}</div><div className="text-sm text-zinc-600">{c.no} · {formatTimestamp(c.created_at)}</div></div>
+                    <Badge tone={toneOf(COMPLAINT_STATUS_TONE, c.status)}>{COMPLAINT_STATUS_LABEL[c.status] ?? c.status}</Badge>
                   </li>
                 ))}
               </ul>
             ) : null}
           </>
         ) : null}
-        <p className="mt-8 text-center text-xs text-zinc-400">You can only see your own information here.</p>
       </main>
     </div>
   );

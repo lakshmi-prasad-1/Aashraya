@@ -32,10 +32,10 @@ try {
   await step("sign in with login ID + password", async () => {
     await page.goto(`${APP}/login`);
     await page.getByLabel("Login ID or phone number").fill(owner.loginId);
-    await page.getByLabel("Password").fill("wrong-password");
+    await page.getByLabel("Password", { exact: true }).fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.getByText("Wrong login ID or password").waitFor();
-    await page.getByLabel("Password").fill(password);
+    await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL(`**/o/${slug}`);
   });
@@ -52,7 +52,7 @@ try {
     // make the layout uneven: first room gets 4 beds
     await page.getByLabel("Number of beds").first().fill("4");
     await page.getByText("2 floors · 6 rooms · 14 beds").waitFor();
-    await page.getByRole("button", { name: "Create building" }).click();
+    await page.getByRole("button", { name: "Add building" }).click();
     await page.waitForURL(/\/buildings\/[0-9a-f-]{36}$/);
     buildingUrl = page.url();
     await page.getByText("Ground floor").waitFor();
@@ -65,7 +65,7 @@ try {
   });
 
   await step("add rooms to a floor from the building page", async () => {
-    await page.getByText("+ Add rooms or an area to this floor").first().click();
+    await page.getByText("Add rooms or an area to this floor").first().click();
     await page.getByLabel("How many rooms").first().fill("2");
     await page.getByRole("button", { name: "Add rooms" }).first().click();
     await page.getByText("Saved").first().waitFor();
@@ -76,17 +76,17 @@ try {
 
   await step("inventory: add 3 ceiling fans to the building and change quantity", async () => {
     await page.goto(buildingUrl + "/inventory");
-    await page.getByLabel("Item (pick or type a new one)").fill("Ceiling fan");
+    await page.locator('input[name="itemName"]').fill("Ceiling fan");
     await page.getByLabel("Quantity", { exact: true }).first().fill("3");
     await page.getByRole("button", { name: "Add item" }).click();
     await page.getByText("Item added").waitFor();
     await page.reload();
-    await page.getByText("× 3").waitFor();
+    await page.getByText("Qty 3").waitFor();
     await page.getByLabel("Quantity", { exact: true }).last().fill("5");
-    await page.getByRole("button", { name: "Update" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).last().click();
     await page.getByText("Saved").first().waitFor();
     await page.reload();
-    await page.getByText("× 5").waitFor();
+    await page.getByText("Qty 5").waitFor();
     await page.getByText("History (2)").waitFor();
   });
 
@@ -101,10 +101,10 @@ try {
   await step("add a resident with the custom field and a bed", async () => {
     await page.goto(`${APP}/o/${slug}/residents/new`);
     await page.getByLabel("Full name").fill("E2E Student");
-    await page.getByLabel("Phone", { exact: true }).fill("9876500001");
+    await page.locator('input[name="phone"]').fill("9876500001");
     await page.getByLabel("Company name").fill("Acme College");
-    await page.getByLabel("Give a bed now").selectOption({ index: 1 });
-    await page.getByRole("button", { name: "Save resident" }).click();
+    await page.locator('select[name="bedId"]').selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Add resident" }).click();
     await page.waitForURL(/\/residents\/[0-9a-f-]{36}/);
     residentUrl = page.url().split("?")[0];
     await page.getByRole("heading", { name: /E2E Student/ }).waitFor();
@@ -114,19 +114,19 @@ try {
   await step("phone with letters is rejected with a clear message", async () => {
     await page.goto(`${APP}/o/${slug}/residents/new`);
     await page.getByLabel("Full name").fill("Bad Phone");
-    await page.getByLabel("Phone", { exact: true }).fill("abc123");
-    await page.getByRole("button", { name: "Save resident" }).click();
+    await page.locator('input[name="phone"]').fill("abc123");
+    await page.getByRole("button", { name: "Add resident" }).click();
     await page.getByText(/Phone numbers can only have digits/).waitFor();
   });
 
   await step("assign a custom monthly fee of 6000 for 2 terms (period defaults to monthly)", async () => {
     await page.goto(residentUrl);
-    await page.getByText("+ Assign a fee").click();
-    const form = page.locator("form", { has: page.getByRole("button", { name: "Assign fee" }) });
-    await form.getByLabel("Name", { exact: true }).fill("E2E hostel fee");
-    await form.getByLabel("Amount", { exact: true }).fill("6000");
-    await form.getByLabel("How many terms to create now").fill("2");
-    await form.getByRole("button", { name: "Assign fee" }).click();
+    await page.locator("summary", { hasText: "Add fee" }).click(); // the fee form is collapsed until opened
+    const form = page.locator("form", { has: page.getByRole("button", { name: "Add fee" }) });
+    await form.locator('input[name="label"]').fill("E2E hostel fee");
+    await form.locator('input[name="amount"]').fill("6000");
+    await form.locator('input[name="terms"]').fill("2");
+    await form.getByRole("button", { name: "Add fee" }).click();
     await page.getByText("Fee assigned and dues created").waitFor();
     await page.reload();
     const rows = await page.locator("table", { hasText: "Adjusted" }).locator("tbody tr", { hasText: "E2E hostel fee - " }).count();
@@ -142,7 +142,7 @@ try {
     await page.getByText("Payment recorded.").waitFor();
     await page.getByRole("link", { name: "Open receipt" }).click();
     await page.getByText("PAYMENT RECEIPT").waitFor();
-    await page.getByText("R-000001").waitFor();
+    await page.getByText("R-000001").first().waitFor();
     await page.getByText("UPI-E2E-1").waitFor();
   });
 
@@ -165,20 +165,23 @@ try {
   });
 
   await step("check-out form refuses a date on/before the check-in date (browser-level min)", async () => {
+    await page.getByRole("button", { name: /^More/ }).first().click(); // check-out sits under "More"
     const min = await page.getByLabel("Check-out date").getAttribute("min");
     const value = await page.getByLabel("Check-out date").inputValue();
     if (!min || value < min) throw new Error(`default check-out date ${value} is before allowed minimum ${min}`);
   });
 
   await step("check-out is refused while money is owed (real error alert, not static text)", async () => {
-    await page.getByRole("button", { name: "Check out" }).last().click();
+    await page.getByRole("button", { name: "Check out", exact: true }).last().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Check out" }).click(); // in-page confirmation
     await page.getByRole("alert").filter({ hasText: /still owes/ }).waitFor();
   });
 
   await step("check-out with a waiver and reason succeeds, resident is marked Left", async () => {
     await page.getByLabel("Waive whatever is still owed").check();
     await page.getByLabel("Reason for waiving").fill("settled outside the system");
-    await page.getByRole("button", { name: "Check out" }).last().click();
+    await page.getByRole("button", { name: "Check out", exact: true }).last().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Check out" }).click(); // in-page confirmation
     // the check-out form disappears once the resident has left, so wait for the resident's new status
     await page.getByText(/Left /).first().waitFor();
     await page.reload();

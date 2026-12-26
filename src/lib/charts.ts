@@ -24,14 +24,16 @@ export type DonutSlice = ChartInputItem & {
   endAngle: number;
 };
 
-/** Formats large numbers concisely for chart axes (Indian numbering: k, L, Cr). */
+/**
+ * Rupee amounts for chart axes and centre labels, in Indian style:
+ * under 1 lakh the full amount with Indian grouping (₹750, ₹45,000), then ₹1.2L and ₹1.2Cr.
+ */
 export function compactNumber(n: number): string {
   const sign = n < 0 ? "-" : "";
   const abs = Math.abs(n);
-  if (abs >= 1e7) return `${sign}${+(abs / 1e7).toFixed(1)}Cr`;
-  if (abs >= 1e5) return `${sign}${+(abs / 1e5).toFixed(1)}L`;
-  if (abs >= 1e3) return `${sign}${+(abs / 1e3).toFixed(1)}k`;
-  return `${sign}${Math.round(abs)}`;
+  if (abs >= 1e7) return `${sign}₹${+(abs / 1e7).toFixed(1)}Cr`;
+  if (abs >= 1e5) return `${sign}₹${+(abs / 1e5).toFixed(1)}L`;
+  return `${sign}₹${Math.round(abs).toLocaleString("en-IN")}`;
 }
 
 /** Computes 4 equal round gridline steps covering maxValue. */

@@ -32,3 +32,17 @@ export function whatsappLink(phone: string | null | undefined, message: string):
   const n = whatsappNumber(phone);
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(message)}` : null;
 }
+
+export type ReceiptMessageInput = {
+  residentName: string;
+  orgName: string;
+  receiptNo: string;
+  amountText: string;
+  paidOnText: string;
+};
+
+/** A wa.me link with a short payment receipt typed in. Null when the resident has no usable phone number. */
+export function receiptWhatsAppUrl(phone: string | null | undefined, i: ReceiptMessageInput): string | null {
+  const message = `Hello ${i.residentName}, we received ${i.amountText} on ${i.paidOnText}. Receipt no. ${i.receiptNo}. Thank you. ${i.orgName}`;
+  return whatsappLink(phone, message);
+}

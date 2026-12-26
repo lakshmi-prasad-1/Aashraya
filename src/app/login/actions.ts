@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loginIdSchema, loginIdToEmail } from "@/lib/auth/login-id";
 
-export type FormState = { error?: string; success?: string } | undefined;
+/** `id` carries the id of whatever was created (e.g. a payment), so callers need not parse it out of `success`. */
+export type FormState = { error?: string; success?: string; id?: string } | undefined;
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
   const loginId = loginIdSchema.safeParse(formData.get("loginId"));

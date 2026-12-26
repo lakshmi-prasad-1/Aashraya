@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { calcRate, compactNumber, niceScale } from "@/lib/charts";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatMonth } from "@/lib/format";
 
 export type TrendPoint = {
   month: string;
@@ -17,15 +17,9 @@ const COLOR_COLLECTED = "#41694d";
 const COLOR_SPENT = "#bd744b";
 const COLOR_NET = "#1d2c24";
 
-function monthShort(ym: string) {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
-}
-
-function monthFull(ym: string) {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
-}
+/** Month labels follow the app-wide "Dec 2026" format. */
+const monthShort = formatMonth;
+const monthFull = formatMonth;
 
 export function RevenueTrendChart({
   data,
@@ -57,7 +51,7 @@ export function RevenueTrendChart({
 
   const W = 680;
   const H = 270;
-  const L = 48;
+  const L = 64;
   const R = 14;
   const T = 16;
   const B = 32;
@@ -80,10 +74,10 @@ export function RevenueTrendChart({
   return (
     <figure>
       <div className="mb-4 space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-700">
           {showFees ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_COLLECTED }} />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_COLLECTED }} aria-hidden="true" />
               Collected
             </span>
           ) : null}
@@ -91,34 +85,36 @@ export function RevenueTrendChart({
             <button
               type="button"
               onClick={() => setShowBilled((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors ${
-                showBilled ? "border-zinc-300 bg-white text-zinc-700" : "border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
+              aria-pressed={showBilled}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 font-medium transition-colors ${
+                showBilled ? "border-zinc-300 bg-white text-zinc-700" : "border-zinc-200 bg-zinc-50 text-zinc-500 line-through"
               }`}
             >
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_BILLED }} />
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_BILLED }} aria-hidden="true" />
               Billed
             </button>
           ) : null}
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-700">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_SPENT }} />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR_SPENT }} aria-hidden="true" />
             Spent
           </span>
           {showFees ? (
             <button
               type="button"
               onClick={() => setShowNetLine((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors ${
-                showNetLine ? "border-zinc-300 bg-white text-zinc-700" : "border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
+              aria-pressed={showNetLine}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 font-medium transition-colors ${
+                showNetLine ? "border-zinc-300 bg-white text-zinc-700" : "border-zinc-200 bg-zinc-50 text-zinc-500 line-through"
               }`}
             >
-              <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: COLOR_NET }} />
+              <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: COLOR_NET }} aria-hidden="true" />
               Net cash
             </button>
           ) : null}
         </div>
 
         {active ? (
-          <div className="flex min-h-9 items-center gap-x-4 overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs tabular-nums">
+          <div className="flex min-h-9 items-center gap-x-4 overflow-x-auto whitespace-nowrap rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs tabular-nums">
             <span className="min-w-28 font-semibold text-zinc-800">{monthFull(active.month)}</span>
             {showFees ? (
               <>
@@ -166,7 +162,7 @@ export function RevenueTrendChart({
               strokeWidth={t === 0 ? 1.25 : 1}
               strokeDasharray={t === 0 ? undefined : "3 4"}
             />
-            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#716b60">
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="#5d594f">
               {compactNumber(t)}
             </text>
           </g>
@@ -217,7 +213,7 @@ export function RevenueTrendChart({
                 const path = `M${bx},${T + ih} V${y(b.value) + r} Q${bx},${y(b.value)} ${bx + r},${y(b.value)} H${bx + bw - r} Q${bx + bw},${y(b.value)} ${bx + bw},${y(b.value) + r} V${T + ih} Z`;
                 return (
                   <path key={bi} d={path} fill={b.color} opacity={hoveredIdx !== null && !isHighlighted ? 0.55 : 1}>
-                    <title>{`${monthFull(d.month)} — ${b.title}`}</title>
+                    <title>{`${monthFull(d.month)}: ${b.title}`}</title>
                   </path>
                 );
               })}
@@ -225,7 +221,7 @@ export function RevenueTrendChart({
                 x={cx}
                 y={H - 10}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fontWeight={isHighlighted ? "600" : "400"}
                 fill={isHighlighted ? "#1d2c24" : "#716b60"}
               >
@@ -261,7 +257,7 @@ export function RevenueTrendChart({
         <summary className="cursor-pointer font-medium text-blue-700 hover:underline">View monthly table</summary>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-200 text-zinc-500">
+            <thead className="border-b border-zinc-200 text-zinc-600">
               <tr>
                 <th className="py-1.5 pr-3 font-medium">Month</th>
                 {showFees ? <th className="py-1.5 pr-3 font-medium">Billed</th> : null}
@@ -277,7 +273,7 @@ export function RevenueTrendChart({
                   <td className="py-1.5 pr-3 font-medium text-zinc-800">{monthFull(d.month)}</td>
                   {showFees ? <td className="py-1.5 pr-3 tabular-nums">{fmt(d.billed)}</td> : null}
                   {showFees ? <td className="py-1.5 pr-3 tabular-nums text-emerald-700">{fmt(d.collected)}</td> : null}
-                  {showFees ? <td className="py-1.5 pr-3 tabular-nums">{d.billed > 0 ? `${calcRate(d.collected, d.billed)}%` : "—"}</td> : null}
+                  {showFees ? <td className="py-1.5 pr-3 tabular-nums">{d.billed > 0 ? `${calcRate(d.collected, d.billed)}%` : "-"}</td> : null}
                   <td className="py-1.5 pr-3 tabular-nums">{fmt(d.spent)}</td>
                   {showFees ? (
                     <td className={`py-1.5 font-medium tabular-nums ${d.net >= 0 ? "text-emerald-700" : "text-red-700"}`}>

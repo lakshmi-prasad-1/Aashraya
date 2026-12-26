@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { CsvCell } from "@/lib/csv";
+import { PAYMENT_METHOD_LABEL as METHOD } from "../../lib/payment-methods";
 
 type Db = SupabaseClient<Database>;
 
@@ -28,15 +29,22 @@ export type ReportDef = {
 const PAGE = 1000;
 const MAX_ROWS = 20000;
 
-/** Reads every row of a query, page by page (the API returns at most 1000 at once). */
-async function all<T>(
+export const TOO_MANY_ROWS = "This report has more than 20,000 rows; narrow the dates or building";
+
+/**
+ * Reads every row of a query, page by page (the API returns at most 1000 at once).
+ * Throws instead of silently cutting the report off when there are more than `max` rows.
+ */
+export async function all<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  max = MAX_ROWS,
 ): Promise<T[]> {
   const out: T[] = [];
-  for (let from = 0; from < MAX_ROWS; from += PAGE) {
+  for (let from = 0; ; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
     if (error) throw new Error(error.message);
     out.push(...(data ?? []));
+    if (out.length > max) throw new Error(TOO_MANY_ROWS);
     if ((data?.length ?? 0) < PAGE) break;
   }
   return out;
@@ -44,16 +52,24 @@ async function all<T>(
 
 const num = (v: unknown) => Number(v ?? 0);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
-const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other" };
 
-async function lookups(ctx: ReportContext) {
-  const [b, r] = await Promise.all([
+/** Building names, and the residents (limited to the chosen building) in one fetch; reports reuse it for names and details. */
+async function lookups(ctx: ReportContext, orderBy: "id" | "code" = "id") {
+  const [b, residents] = await Promise.all([
     ctx.supabase.from("buildings").select("id, name").eq("organization_id", ctx.orgId),
-    all((f, t) => ctx.supabase.from("residents").select("id, code, full_name, phone, building_id").eq("organization_id", ctx.orgId).order("id").range(f, t)),
+    all((f, t) => {
+      let q = ctx.supabase
+        .from("residents")
+        .select("id, code, full_name, phone, building_id, resident_type_id, status, join_date, left_on, archived_at")
+        .eq("organization_id", ctx.orgId);
+      if (ctx.building) q = q.eq("building_id", ctx.building);
+      return (orderBy === "code" ? q.order("code").order("id") : q.order("id")).range(f, t);
+    }),
   ]);
   return {
     building: new Map((b.data ?? []).map((x) => [x.id, x.name])),
-    resident: new Map(r.map((x) => [x.id, x])),
+    resident: new Map(residents.map((x) => [x.id, x])),
+    residents,
   };
 }
 
@@ -66,9 +82,9 @@ export const REPORTS: ReportDef[] = [
     async run(ctx) {
       const { building } = await lookups(ctx);
       const rows = await all((f, t) => {
-        let q = ctx.supabase.from("bed_directory").select("*").eq("organization_id", ctx.orgId);
+        let q = ctx.supabase.from("bed_directory").select("building_id, floor_label, room_label, bed_label, bed_status, resident_id, resident_name, occupied_since").eq("organization_id", ctx.orgId);
         if (ctx.building) q = q.eq("building_id", ctx.building);
-        return q.order("building_id").order("floor_order").order("room_label").order("bed_label").range(f, t);
+        return q.order("building_id").order("floor_order").order("room_label").order("bed_label").order("bed_id").range(f, t);
       });
       const vacant = rows.filter((r) => r.bed_status === "active" && !r.resident_id).length;
       return {
@@ -85,17 +101,13 @@ export const REPORTS: ReportDef[] = [
     description: "All residents with contact details, bed, and what they owe.",
     usesRange: false,
     async run(ctx) {
-      const [{ building }, types, beds, bals] = await Promise.all([
-        lookups(ctx),
+      const [{ building, residents }, types, beds, bals] = await Promise.all([
+        lookups(ctx, "code"),
         ctx.supabase.from("resident_types").select("id, name").eq("organization_id", ctx.orgId),
         all((f, t) => ctx.supabase.from("bed_directory").select("resident_id, room_label, bed_label").eq("organization_id", ctx.orgId).not("resident_id", "is", null).order("bed_id").range(f, t)),
         all((f, t) => ctx.supabase.from("resident_balances").select("resident_id, outstanding, credit, deposit_balance").eq("organization_id", ctx.orgId).order("resident_id").range(f, t)),
       ]);
-      const rows = await all((f, t) => {
-        let q = ctx.supabase.from("residents").select("*").eq("organization_id", ctx.orgId).is("archived_at", null);
-        if (ctx.building) q = q.eq("building_id", ctx.building);
-        return q.order("code").range(f, t);
-      });
+      const rows = residents.filter((r) => !r.archived_at);
       const typeName = new Map((types.data ?? []).map((x) => [x.id, x.name]));
       const bed = new Map(beds.map((x) => [x.resident_id, `${x.room_label}-${x.bed_label}`]));
       const bal = new Map(bals.map((x) => [x.resident_id, x]));
@@ -116,7 +128,7 @@ export const REPORTS: ReportDef[] = [
     async run(ctx) {
       const { building, resident } = await lookups(ctx);
       const rows = await all((f, t) => {
-        let q = ctx.supabase.from("due_balances").select("*").eq("organization_id", ctx.orgId).gt("outstanding", 0);
+        let q = ctx.supabase.from("due_balances").select("resident_id, building_id, label, due_date, amount, adjustment, paid, outstanding, due_id").eq("organization_id", ctx.orgId).gt("outstanding", 0);
         if (ctx.building) q = q.eq("building_id", ctx.building);
         return q.order("due_date").order("due_id").range(f, t);
       });
@@ -141,7 +153,7 @@ export const REPORTS: ReportDef[] = [
     async run(ctx) {
       const { building, resident } = await lookups(ctx);
       const rows = await all((f, t) => {
-        let q = ctx.supabase.from("payments").select("*").eq("organization_id", ctx.orgId).gte("paid_on", ctx.from).lte("paid_on", ctx.to);
+        let q = ctx.supabase.from("payments").select("receipt_no, paid_on, resident_id, building_id, method, reference, amount, reversed_at, reverse_reason").eq("organization_id", ctx.orgId).gte("paid_on", ctx.from).lte("paid_on", ctx.to);
         if (ctx.building) q = q.eq("building_id", ctx.building);
         return q.order("paid_on").order("receipt_no").range(f, t);
       });
@@ -169,7 +181,7 @@ export const REPORTS: ReportDef[] = [
     async run(ctx) {
       const { building } = await lookups(ctx);
       const rows = await all((f, t) => {
-        let q = ctx.supabase.from("spending_entries").select("*").eq("organization_id", ctx.orgId).gte("spent_on", ctx.from).lte("spent_on", ctx.to);
+        let q = ctx.supabase.from("spending_entries").select("spent_on, source, category, label, counterparty, method, building_id, amount").eq("organization_id", ctx.orgId).gte("spent_on", ctx.from).lte("spent_on", ctx.to);
         if (ctx.building) q = q.eq("building_id", ctx.building);
         return q.order("spent_on").order("id").range(f, t);
       });
@@ -194,7 +206,7 @@ export const REPORTS: ReportDef[] = [
     async run(ctx) {
       const [staff, rows] = await Promise.all([
         all((f, t) => ctx.supabase.from("staff").select("id, full_name, job_title").eq("organization_id", ctx.orgId).order("id").range(f, t)),
-        all((f, t) => ctx.supabase.from("salary_payments").select("*").eq("organization_id", ctx.orgId).gte("paid_on", ctx.from).lte("paid_on", ctx.to).order("paid_on").order("id").range(f, t)),
+        all((f, t) => ctx.supabase.from("salary_payments").select("paid_on, salary_month, staff_id, gross_amount, deductions, advance_recovered, net_amount, method, reference, reversed_at, reverse_reason").eq("organization_id", ctx.orgId).gte("paid_on", ctx.from).lte("paid_on", ctx.to).order("paid_on").order("id").range(f, t)),
       ]);
       const who = new Map(staff.map((s) => [s.id, s]));
       const live = rows.filter((r) => !r.reversed_at);
@@ -241,7 +253,7 @@ export const REPORTS: ReportDef[] = [
         all((f, t) => ctx.supabase.from("areas").select("id, name").eq("organization_id", ctx.orgId).order("id").range(f, t)),
         all((f, t) => ctx.supabase.from("beds").select("id, label, room_id").eq("organization_id", ctx.orgId).order("id").range(f, t)),
         all((f, t) => {
-          let q = ctx.supabase.from("inventory_items").select("*").eq("organization_id", ctx.orgId).is("archived_at", null).in("condition", ["needs_repair", "damaged", "missing"]);
+          let q = ctx.supabase.from("inventory_items").select("building_id, bed_id, room_id, area_id, floor_id, item_type_id, quantity, condition, notes").eq("organization_id", ctx.orgId).is("archived_at", null).in("condition", ["needs_repair", "damaged", "missing"]);
           if (ctx.building) q = q.eq("building_id", ctx.building);
           return q.order("building_id").order("id").range(f, t);
         }),

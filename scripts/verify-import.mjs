@@ -83,7 +83,7 @@ try {
   page.on("pageerror", (e) => jsErrors.push(e.message));
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(owner.loginId);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/o\//);
 

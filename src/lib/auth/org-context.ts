@@ -4,26 +4,37 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-/** Loads the organization for a URL slug (RLS only returns it if the user belongs to it, or is L0) plus a permission checker. */
+export type OrgInfo = {
+  id: string;
+  name: string;
+  slug: string;
+  city: string | null;
+  status: string;
+  currency: string;
+  timezone: string;
+};
+
+type OrgContextRow = { org: OrgInfo; permissions: string[]; role: string | null; unread: number; open_complaints: number | null; pending_requests: number | null };
+
+/**
+ * Loads the organization for a URL slug (RLS only returns it if the user belongs to it, or is L0) together with the
+ * user's permissions, role name and unread notification count, in ONE database call that runs while the sign-in is
+ * being verified. `can()` is then a plain lookup, so pages can ask for as many permissions as they like for free.
+ */
 export const getOrgContext = cache(async (slug: string) => {
-  const user = await requireUser();
   const supabase = await createClient();
+  const [user, ctx] = await Promise.all([requireUser(), supabase.rpc("my_org_context", { p_slug: slug })]);
 
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("id, name, slug, city, status, currency, timezone")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!org) notFound();
+  const row = ctx.data as unknown as OrgContextRow | null;
+  if (!row?.org) notFound();
 
-  const perms = new Map<string, boolean>();
+  const granted = new Set(row.permissions ?? []);
   async function can(permission: string): Promise<boolean> {
-    if (!perms.has(permission)) {
-      const { data } = await supabase.rpc("has_permission", { org: org!.id, perm: permission });
-      perms.set(permission, data === true);
-    }
-    return perms.get(permission)!;
+    return granted.has(permission);
   }
 
-  return { user, org, can };
+  return {
+    user, org: row.org, can, role: row.role, unread: Number(row.unread ?? 0),
+    openComplaints: Number(row.open_complaints ?? 0), pendingRequests: Number(row.pending_requests ?? 0),
+  };
 });

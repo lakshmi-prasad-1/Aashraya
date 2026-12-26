@@ -5,6 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { setOrganizationStatus } from "../actions";
 import { AddMemberForm, ResetPasswordForm } from "./member-forms";
 import { Badge, Card, PageHeader, SectionTitle } from "@/components/kit";
+import { SmallButton } from "@/components/ui";
+import { ACTIVE_STATUS_TONE, toneOf } from "@/lib/status";
+
+export const metadata = { title: "Organization" };
 
 export default async function OrganizationPage({ params }: { params: Promise<{ orgId: string }> }) {
   await requirePlatformAdmin();
@@ -12,14 +16,18 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
   if (!z.string().uuid().safeParse(orgId).success) notFound();
 
   const supabase = await createClient();
-  const { data: org } = await supabase.from("organizations").select("*").eq("id", orgId).maybeSingle();
+  const [orgRes, membersRes] = await Promise.all([
+    supabase.from("organizations").select("id, name, address, city, state, pincode, expected_building_count, avg_strength, status").eq("id", orgId).maybeSingle(),
+    supabase
+      .from("org_members")
+      .select("id, status, profiles(id, login_id, full_name), roles(name)")
+      .eq("organization_id", orgId)
+      .order("created_at"),
+  ]);
+  const org = orgRes.data;
   if (!org) notFound();
-
-  const { data: members } = await supabase
-    .from("org_members")
-    .select("id, status, profiles(id, login_id, full_name), roles(name)")
-    .eq("organization_id", orgId)
-    .order("created_at");
+  if (membersRes.error) console.error("l0 organization: could not load logins", membersRes.error);
+  const members = membersRes.data;
 
   const one = <T,>(v: T | T[] | null) => (Array.isArray(v) ? v[0] : v);
 
@@ -28,22 +36,24 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
       <PageHeader
         back={{ href: "/l0", label: "All organizations" }}
         title={org.name}
-        subtitle={`${[org.address, org.city, org.state, org.pincode].filter(Boolean).join(", ") || "No address"} · about ${org.expected_building_count ?? "?"} buildings · about ${org.avg_strength ?? "?"} people`}
+        subtitle={`${[org.address, org.city, org.state, org.pincode].filter(Boolean).join(", ") || "No address"} · about ${org.expected_building_count ?? "?"} buildings · about ${org.avg_strength ?? "?"} residents`}
         actions={
           <>
-            {org.status === "active" ? <Badge tone="good">Active</Badge> : <Badge tone="bad">Suspended</Badge>}
+            <Badge tone={toneOf(ACTIVE_STATUS_TONE, org.status)}>{org.status === "active" ? "Active" : "Suspended"}</Badge>
             <form action={setOrganizationStatus}>
               <input type="hidden" name="orgId" value={org.id} />
               <input type="hidden" name="status" value={org.status === "active" ? "suspended" : "active"} />
-              <button className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-zinc-50">
-                {org.status === "active" ? "Suspend" : "Reactivate"}
-              </button>
+              {org.status === "active" ? (
+                <SmallButton danger dialog confirm={`Suspend ${org.name}? Nobody in it can sign in.`} dialogTitle="Suspend organization" dialogConfirmLabel="Suspend">Suspend</SmallButton>
+              ) : (
+                <SmallButton>Reactivate</SmallButton>
+              )}
             </form>
           </>
         }
       />
 
-      <SectionTitle hint="Everyone who can sign in to this organization.">People with a login ({members?.length ?? 0})</SectionTitle>
+      <SectionTitle hint="Everyone who can sign in to this organization.">Logins ({members?.length ?? 0})</SectionTitle>
       <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
         {(members ?? []).map((m) => {
           const p = one(m.profiles);
@@ -51,10 +61,10 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           return (
             <li key={m.id} className="space-y-3 px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span><b className="font-medium">{p?.full_name}</b> <span className="text-sm text-zinc-500">({p?.login_id})</span></span>
-                <Badge tone="brand">{r?.name}</Badge>
+                <span><b className="font-medium">{p?.full_name}</b> <span className="text-sm text-zinc-600">Login ID {p?.login_id}</span></span>
+                <span className="text-sm font-medium text-zinc-700">{r?.name === "Staff" ? "Staff login" : r?.name}</span>
               </div>
-              {p ? <ResetPasswordForm profileId={p.id} /> : null}
+              {p ? <ResetPasswordForm profileId={p.id} name={p.full_name} /> : null}
             </li>
           );
         })}
@@ -62,7 +72,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
 
       <div className="mt-8">
         <Card>
-          <h2 className="mb-4 text-base font-semibold">Add owner / manager / staff login</h2>
+          <h2 className="mb-4 font-display text-xl font-medium text-zinc-900">Add a login</h2>
           <AddMemberForm orgId={org.id} />
         </Card>
       </div>

@@ -6,8 +6,8 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
 import type { FormState } from "@/app/login/actions";
+import { uuid } from "@/lib/validation";
 
-const uuid = z.string().uuid();
 const keys = z.array(z.string().regex(/^[a-z_]+\.[a-z_.]+$/)).max(60);
 const refresh = (slug: string) => revalidatePath(`/o/${slug}`, "layout");
 

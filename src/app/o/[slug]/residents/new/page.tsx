@@ -1,10 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { todayIn } from "@/lib/format";
 import type { FieldDef } from "@/features/residents/custom-fields";
+import { Card, EmptyState, PageHeader } from "@/components/kit";
 import { NewResidentForm } from "./new-resident-form";
+
+export const metadata = { title: "Add resident" };
 
 export default async function NewResidentPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -23,14 +25,11 @@ export default async function NewResidentPage({ params }: { params: Promise<{ sl
 
   return (
     <>
-      <Link href={`/o/${slug}/residents`} className="text-sm text-blue-700 hover:underline">← Residents</Link>
-      <h1 className="mb-6 mt-2 text-2xl font-semibold tracking-tight">Add a resident</h1>
+      <PageHeader back={{ href: `/o/${slug}/residents`, label: "Residents" }} title="Add resident" />
       {(buildings.data ?? []).length === 0 ? (
-        <p className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-600">
-          You need a building first. <Link className="text-blue-700 underline" href={`/o/${slug}/buildings/new`}>Create one</Link>.
-        </p>
+        <EmptyState icon="building" title="Add a building first" action={{ label: "Add building", href: `/o/${slug}/buildings/new` }}>Residents are added to a building.</EmptyState>
       ) : (
-        <div className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+        <Card className="max-w-3xl">
           <NewResidentForm
             slug={slug}
             buildings={buildings.data ?? []}
@@ -39,7 +38,7 @@ export default async function NewResidentPage({ params }: { params: Promise<{ sl
             freeBeds={beds.data ?? []}
             today={todayIn(org.timezone)}
           />
-        </div>
+        </Card>
       )}
     </>
   );

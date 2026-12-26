@@ -8,12 +8,11 @@ import { dbError } from "@/lib/db-error";
 import { parseAmount } from "@/features/fees/parse";
 import { saveAttachment } from "@/lib/storage/attachments";
 import { validateUploadedFile } from "@/lib/storage/validation";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import { isoDate, uuid } from "@/lib/validation";
 import type { FormState } from "@/app/login/actions";
 
-const uuid = z.string().uuid();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date").refine((d) => !Number.isNaN(Date.parse(d)), "Enter a valid date");
 const monthSchema = z.string().regex(/^\d{4}-\d{2}$/, "Choose a valid month");
-const METHODS = ["cash", "upi", "bank_transfer", "card", "cheque", "other"] as const;
 
 function refresh(slug: string) {
   revalidatePath(`/o/${slug}/expenses`, "layout");
@@ -69,8 +68,8 @@ export async function recordExpense(_prev: FormState, formData: FormData): Promi
   const buildingId = buildingRaw ? uuid.safeParse(buildingRaw) : null;
   const title = z.string().trim().min(1, "Enter a description").max(160).safeParse(formData.get("title"));
   const amount = parseAmount(formData.get("amount"), true);
-  const expenseDate = date.safeParse(formData.get("expenseDate"));
-  const method = z.enum(METHODS).safeParse(formData.get("method"));
+  const expenseDate = isoDate.safeParse(formData.get("expenseDate"));
+  const method = z.enum(PAYMENT_METHODS).safeParse(formData.get("method"));
 
   if (!orgId.success || !categoryId.success) return { error: "Choose a valid category" };
   if (buildingId && !buildingId.success) return { error: "Invalid building" };
@@ -143,15 +142,19 @@ export async function addRecurringExpense(_prev: FormState, formData: FormData):
   const buildingId = buildingRaw ? uuid.safeParse(buildingRaw) : null;
   const title = z.string().trim().min(1, "Enter a description").max(160).safeParse(formData.get("title"));
   const amount = parseAmount(formData.get("amount"), true);
-  const method = z.enum(METHODS).safeParse(formData.get("method"));
-  const day = z.coerce.number().int().min(1).max(28).safeParse(formData.get("dayOfMonth"));
+  const method = z.enum(PAYMENT_METHODS).safeParse(formData.get("method"));
+  const day = z.coerce.number().int().min(1).max(31).safeParse(formData.get("dayOfMonth"));
+  const every = z.coerce.number().int().min(1).max(24).safeParse(formData.get("everyMonths") || 1);
+  const startMonth = monthSchema.safeParse(formData.get("startMonth") || new Date().toISOString().slice(0, 7));
 
   if (!orgId.success || !categoryId.success) return { error: "Choose a valid category" };
   if (buildingId && !buildingId.success) return { error: "Invalid building" };
   if (!title.success) return { error: title.error.issues[0].message };
   if (!amount.ok) return { error: amount.error };
   if (!method.success) return { error: "Choose a payment method" };
-  if (!day.success) return { error: "Day of month must be between 1 and 28" };
+  if (!day.success) return { error: "Day of month must be between 1 and 31 (31 means the last day in short months)" };
+  if (!every.success) return { error: "Repeat every 1 to 24 months" };
+  if (!startMonth.success) return { error: "Choose the month it starts" };
 
   const supabase = await createClient();
   const { error } = await supabase.from("recurring_expenses").insert({
@@ -163,6 +166,8 @@ export async function addRecurringExpense(_prev: FormState, formData: FormData):
     vendor: String(formData.get("vendor") ?? "").trim().slice(0, 100) || null,
     method: method.data,
     day_of_month: day.data,
+    every_months: every.data,
+    start_month: `${startMonth.data}-01`,
     notes: String(formData.get("notes") ?? "").trim().slice(0, 300) || null,
   });
   if (error) return { error: dbError(error) };

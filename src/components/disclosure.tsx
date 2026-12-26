@@ -11,7 +11,7 @@ export function Disclosure({ title, hint, defaultOpen = false, children }: { tit
   const [open, setOpen] = useState(defaultOpen);
   const contentId = useId();
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-card">
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={contentId} className="flex min-h-14 w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-zinc-50 sm:px-6">
         <span className="font-display text-lg font-medium text-zinc-900">{title}</span>
         <span className="flex items-center gap-2 text-sm font-semibold text-blue-700">

@@ -40,3 +40,17 @@ After 5 wrong passwords in a row the login is locked for 15 minutes.
 
 ## If something looks wrong
 Do not worry about breaking anything: all changes are reversible and logged. Tell your administrator what you were doing and what you expected.
+
+## Billing rules (how and when rent is charged)
+
+Open **Billing rules** (under Money). There you decide, for the whole organization and, if a building charges differently, for that building:
+
+- **How often**: every N days, weeks, months or years.
+- **When each period starts**: on the joining date (17th to 16th), or on the 1st of each month.
+- **If someone joins part-way through a month** (calendar months only): charge the full amount, charge only the days left, or charge nothing until the next period.
+- **Deadline to pay**: a number of days after (or before) the period starts or ends, or a day of the month such as the 5th.
+- **When a resident leaves part-way through a period**: charge the whole period, or only the days stayed.
+- **Keep adding the next period automatically** until the resident leaves.
+
+The page shows a table of the exact periods, amounts and deadlines before you save. A rule applies to fees you add after saving; fees already added keep the terms they were given. When you add a fee to a resident you can still choose different terms for that one fee. Currency and time zone are set under Settings, Organization.
+

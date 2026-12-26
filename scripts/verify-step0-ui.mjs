@@ -32,7 +32,7 @@ try {
   await page.goto(`${APP}/login`);
   await assertNoOverflow(page, "/login");
   await page.getByLabel("Login ID or phone number").fill(l0User.loginId);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/l0");
 
@@ -92,7 +92,7 @@ try {
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");
   await page.getByLabel("Login ID or phone number").fill(ownerLoginId);
-  await page.getByLabel("Password").fill("ResetPass77!");
+  await page.getByLabel("Password", { exact: true }).fill("ResetPass77!");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/change-password");
   await assertNoOverflow(page, "/change-password");

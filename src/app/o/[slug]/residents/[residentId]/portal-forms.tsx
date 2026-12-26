@@ -1,6 +1,8 @@
 "use client";
 
 import { createResidentLogin, resetResidentPassword, setResidentLoginStatus } from "@/features/residents/portal-actions";
+import { Badge } from "@/components/kit";
+import { ACTIVE_STATUS_TONE, toneOf } from "@/lib/status";
 import { ActionForm, Field, FormMessage, PendingProvider, SmallButton, SubmitButton, useActionForm } from "@/components/ui";
 
 /**
@@ -13,11 +15,11 @@ export function ResidentLoginPanel({ slug, residentId, suggested, active, login 
 }) {
   const create = useActionForm(createResidentLogin);
   return (
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
       <FormMessage state={create.state} />
       {login ? (
         <div className="space-y-3">
-          <p className="text-sm">Login ID <b>{login.loginId}</b> · {login.status === "active" ? <span className="font-medium text-emerald-700">Active</span> : <span className="font-medium text-red-700">Disabled</span>}</p>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">Login ID <b>{login.loginId}</b> <Badge tone={toneOf(ACTIVE_STATUS_TONE, login.status === "active" ? "active" : "disabled")}>{login.status === "active" ? "Active" : "Disabled"}</Badge></p>
           <div className="flex flex-wrap items-end gap-4">
             <ResetPasswordForm slug={slug} residentId={residentId} />
             <LoginStatusForm slug={slug} residentId={residentId} enable={login.status !== "active"} />
@@ -35,7 +37,7 @@ export function ResidentLoginPanel({ slug, residentId, suggested, active, login 
             <SubmitButton pendingText="Creating…">Create resident login</SubmitButton>
           </form>
         </PendingProvider>
-      ) : <p className="text-sm text-zinc-500">Only residents who are currently staying can get a login.</p>}
+      ) : <p className="text-sm text-zinc-600">Only residents who are currently staying can get a login.</p>}
     </div>
   );
 }
@@ -44,7 +46,7 @@ export function ResetPasswordForm({ slug, residentId }: { slug: string; resident
   return (
     <ActionForm action={resetResidentPassword} hidden={{ slug, residentId }} className="flex flex-wrap items-end gap-2">
       <Field label="New temporary password" name="password" type="text" autoComplete="off" required />
-      <SmallButton confirm="Reset this resident's password?">Reset password</SmallButton>
+      <SmallButton dialog confirm="Reset this resident's password? Their current password stops working." dialogTitle="Reset password" dialogConfirmLabel="Reset">Reset password</SmallButton>
     </ActionForm>
   );
 }
@@ -52,7 +54,7 @@ export function ResetPasswordForm({ slug, residentId }: { slug: string; resident
 export function LoginStatusForm({ slug, residentId, enable }: { slug: string; residentId: string; enable: boolean }) {
   return (
     <ActionForm action={setResidentLoginStatus} hidden={{ slug, residentId, status: enable ? "active" : "disabled" }} className="inline">
-      <SmallButton danger={!enable} confirm={enable ? undefined : "Disable this login? The resident will not be able to sign in."}>{enable ? "Enable login" : "Disable login"}</SmallButton>
+      <SmallButton danger={!enable} dialog confirm={enable ? undefined : "Disable this login? The resident will not be able to sign in."} dialogTitle="Disable login" dialogConfirmLabel="Disable">{enable ? "Enable login" : "Disable login"}</SmallButton>
     </ActionForm>
   );
 }

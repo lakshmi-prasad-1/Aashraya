@@ -15,7 +15,7 @@ async function login(ctx, id) {
   const page = await ctx.newPage();
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(id);
-  await page.getByLabel("Password").fill("Demo@12345");
+  await page.getByLabel("Password", { exact: true }).fill("Demo@12345");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/o\//, { timeout: 60000 });
   return page;
@@ -90,7 +90,7 @@ if (want("portal")) {
     const p = await ctx.newPage();
     await p.goto(`${APP}/login`);
     await p.getByLabel("Login ID or phone number").fill("demo-resident");
-    await p.getByLabel("Password").fill("Demo@12345");
+    await p.getByLabel("Password", { exact: true }).fill("Demo@12345");
     await p.getByRole("button", { name: "Sign in" }).click();
     await p.waitForURL(/\/me/, { timeout: 60000 });
     await p.waitForLoadState("networkidle");
@@ -105,7 +105,7 @@ if (want("l0")) {
   const p = await ctx.newPage();
   await p.goto(`${APP}/login`);
   await p.getByLabel("Login ID or phone number").fill(process.env.L0_ID ?? "");
-  await p.getByLabel("Password").fill(process.env.L0_PASSWORD ?? "");
+  await p.getByLabel("Password", { exact: true }).fill(process.env.L0_PASSWORD ?? "");
   await p.getByRole("button", { name: "Sign in" }).click();
   await p.waitForURL(/\/l0/, { timeout: 20000 }).catch(() => {});
   await p.screenshot({ path: `${OUT}/l0-desktop.png`, fullPage: true });

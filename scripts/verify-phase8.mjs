@@ -134,13 +134,14 @@ try {
   // =========================================================================================================
   const portalA = await cResA.rpc("my_portal");
   const pA = portalA.data;
-  check("a resident sees their own portal", !portalA.error && pA.resident.name === "Alice Alpha" && pA.resident.building === "A", portalA.error?.message);
+  const fieldOf = (p, k) => p?.resident?.fields?.find((f) => f.key === k)?.value;
+  check("a resident sees their own portal", !portalA.error && fieldOf(pA, "full_name") === "Alice Alpha" && fieldOf(pA, "building") === "A", portalA.error?.message);
   check("...with their own dues and payments only", pA.dues.length === 1 && pA.dues[0].label.startsWith("Rent A") && pA.payments.length === 1 && Number(pA.payments[0].amount) === 1000);
   check("...and the right balance (5000 - 1000 = 4000)", Number(pA.balance.outstanding) === 4000, JSON.stringify(pA.balance));
   const whole = JSON.stringify(pA);
   check("nothing about another resident leaks into the portal data", !/Bob|Bravo|7777|2222|Rent B/.test(whole));
   check("their linked complaint is listed", pA.complaints.some((c) => c.title === "Linked to Alice"));
-  check("the other resident's portal is theirs alone", (await cResB.rpc("my_portal")).data.resident.name === "Bob Bravo" && !JSON.stringify((await cResB.rpc("my_portal")).data).includes("Alice"));
+  check("the other resident's portal is theirs alone", fieldOf((await cResB.rpc("my_portal")).data, "full_name") === "Bob Bravo" && !JSON.stringify((await cResB.rpc("my_portal")).data).includes("Alice"));
 
   const tables = ["residents", "payments", "payment_allocations", "fee_dues", "fee_adjustments", "due_balances", "resident_balances", "deposit_transactions", "stays", "complaints",
     "complaint_events", "buildings", "floors", "rooms", "beds", "bed_directory", "organizations", "org_members", "roles", "role_permissions", "staff", "staff_summary", "salary_payments",

@@ -7,12 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
 import { saveAttachment } from "@/lib/storage/attachments";
 import { validateUploadedFile } from "@/lib/storage/validation";
-import { parseAmount, parsePeriod } from "./parse";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import { isoDate, uuid } from "@/lib/validation";
+import { parseAmount } from "./parse";
+import { readAdvanced, readCycle, toOptions } from "@/features/billing/cycle";
 import type { FormState } from "@/app/login/actions";
-
-const uuid = z.string().uuid();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date").refine((d) => !Number.isNaN(Date.parse(d)), "Enter a valid date");
-const METHODS = ["cash", "upi", "bank_transfer", "card", "cheque", "other"] as const;
 
 function refresh(slug: string) {
   revalidatePath(`/o/${slug}`, "layout");
@@ -24,12 +23,12 @@ export async function createFeePlan(_prev: FormState, formData: FormData): Promi
   const slug = String(formData.get("slug"));
   const name = z.string().trim().min(1, "Enter a plan name").max(80).safeParse(formData.get("name"));
   const amount = parseAmount(formData.get("amount"), true);
-  const period = parsePeriod(formData.get("period"), formData.get("customMonths"));
+  const cycle = readCycle((k) => formData.get(k) as string | null, true);
   const service = z.enum(["stay", "food", "other"]).safeParse(formData.get("service"));
   const buildingId = z.string().uuid().nullable().safeParse(formData.get("buildingId") || null);
   if (!name.success) return { error: name.error.issues[0].message };
   if (!amount.ok) return { error: amount.error };
-  if (!period.ok) return { error: period.error };
+  if (!cycle.ok) return { error: cycle.error };
   if (!service.success || !buildingId.success) return { error: "Check the plan details" };
 
   const supabase = await createClient();
@@ -38,7 +37,8 @@ export async function createFeePlan(_prev: FormState, formData: FormData): Promi
 
   const { error } = await supabase.from("fee_plans").insert({
     organization_id: org.id, building_id: buildingId.data, name: name.data, service: service.data,
-    amount: amount.value, period_months: period.months,
+    amount: amount.value, cycle_mode: cycle.cycle,
+    cycle_unit: cycle.cycle === "every" ? cycle.unit : null, cycle_every: cycle.cycle === "every" ? cycle.every : null,
   });
   if (error) return { error: dbError(error) };
   refresh(slug);
@@ -65,41 +65,42 @@ export async function assignFee(_prev: FormState, formData: FormData): Promise<F
   const slug = String(formData.get("slug"));
   const residentId = uuid.safeParse(formData.get("residentId"));
   const planId = z.string().uuid().nullable().safeParse(formData.get("planId") || null);
-  const start = date.safeParse(formData.get("startDate"));
-  const terms = z.coerce.number().int().min(1, "Terms must be at least 1").max(60, "At most 60 terms").safeParse(formData.get("terms") || 1);
-  const offset = z.coerce.number().int().min(-60).max(365).safeParse(formData.get("dueOffset") || 0);
+  const start = isoDate.safeParse(formData.get("startDate"));
+  const termsRaw = String(formData.get("terms") ?? "").trim();
+  const terms = termsRaw === "" ? null : z.coerce.number().int().min(1, "Terms must be at least 1").max(60, "At most 60 terms").safeParse(termsRaw);
   if (!residentId.success || !planId.success) return { error: "Invalid request" };
   if (!start.success) return { error: "Enter a valid start date" };
-  if (!terms.success) return { error: terms.error.issues[0].message };
-  if (!offset.success) return { error: "Due date offset must be between -60 and 365 days" };
+  if (terms && !terms.success) return { error: terms.error.issues[0].message };
 
-  // With a plan, amount/period are optional overrides; without one they are required.
+  // With a plan, the amount is an optional override; without one it is required.
   const rawAmount = formData.get("amount");
   const hasAmount = typeof rawAmount === "string" && rawAmount.trim() !== "";
   const amount = hasAmount ? parseAmount(rawAmount, true) : null;
   if (amount && !amount.ok) return { error: amount.error };
   if (!planId.data && !amount) return { error: "Enter the amount" };
 
-  const periodRaw = String(formData.get("period") ?? "");
-  let periodMonths: number | null = null;
-  if (periodRaw !== "plan") {
-    const period = parsePeriod(periodRaw, formData.get("customMonths"));
-    if (!period.ok) return { error: period.error };
-    periodMonths = period.months;
+  // How often it repeats is always chosen here; the deadline, first/last period and extension come from the building's
+  // billing rule unless "Change the billing terms" was ticked.
+  const get = (k: string) => formData.get(k) as string | null;
+  const cycle = readCycle(get, true);
+  if (!cycle.ok) return { error: cycle.error };
+  if (!planId.data && cycle.cycle === "rule") { /* a custom fee may follow the building rule too */ }
+  let advanced = null;
+  if (get("customize") === "on") {
+    const a = readAdvanced(get);
+    if (!a.ok) return { error: a.error };
+    advanced = a.value;
   }
-  if (!planId.data && periodRaw === "plan") return { error: "Choose how often this fee repeats" };
 
   const supabase = await createClient();
-  // `assign_fee` accepts NULL for p_plan / p_amount / p_period_months (without SQL defaults), which supabase gen types marks non-null.
-  const { error } = await supabase.rpc("assign_fee", {
+  const { error } = await supabase.rpc("create_fee_assignment", {
     p_resident: residentId.data,
     p_plan: planId.data as string,
     p_label: String(formData.get("label") ?? ""),
     p_amount: (amount && amount.ok ? amount.value : null) as number,
-    p_period_months: periodMonths as number,
     p_start: start.data,
-    p_terms: terms.data,
-    p_due_offset_days: offset.data,
+    p_terms: (terms && terms.success ? terms.data : null) as number,
+    p_options: toOptions(cycle, advanced) as never,
   });
   if (error) return { error: dbError(error) };
   refresh(slug);
@@ -125,8 +126,8 @@ export async function recordPayment(_prev: FormState, formData: FormData): Promi
   const slug = String(formData.get("slug"));
   const residentId = uuid.safeParse(formData.get("residentId"));
   const amount = parseAmount(formData.get("amount"), true);
-  const method = z.enum(METHODS).safeParse(formData.get("method"));
-  const paidOn = date.safeParse(formData.get("paidOn"));
+  const method = z.enum(PAYMENT_METHODS).safeParse(formData.get("method"));
+  const paidOn = isoDate.safeParse(formData.get("paidOn"));
   const key = uuid.safeParse(formData.get("idempotencyKey"));
   const dueIds = z.array(uuid).safeParse(formData.getAll("dueIds"));
   if (!residentId.success || !key.success || !dueIds.success) return { error: "Invalid request. Refresh the page and try again." };
@@ -168,13 +169,13 @@ export async function recordPayment(_prev: FormState, formData: FormData): Promi
       });
       if (!saved.ok) {
         refresh(slug);
-        return { success: `Payment recorded (proof upload failed: ${saved.error}).|${paymentId}` };
+        return { success: `Payment recorded (proof upload failed: ${saved.error}).|${paymentId}`, id: paymentId };
       }
     }
   }
 
   refresh(slug);
-  return { success: `Payment recorded.|${paymentId}` };
+  return { success: `Payment recorded.|${paymentId}`, id: paymentId };
 }
 
 export async function reversePayment(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -214,8 +215,8 @@ export async function recordDeposit(_prev: FormState, formData: FormData): Promi
   const residentId = uuid.safeParse(formData.get("residentId"));
   const kind = z.enum(["received", "deduction", "refund"]).safeParse(formData.get("kind"));
   const amount = parseAmount(formData.get("amount"), true);
-  const method = z.enum(METHODS).safeParse(formData.get("method"));
-  const on = date.safeParse(formData.get("date"));
+  const method = z.enum(PAYMENT_METHODS).safeParse(formData.get("method"));
+  const on = isoDate.safeParse(formData.get("date"));
   if (!residentId.success || !kind.success || !method.success) return { error: "Invalid request" };
   if (!amount.ok) return { error: amount.error };
   if (!on.success) return { error: "Enter a valid date" };

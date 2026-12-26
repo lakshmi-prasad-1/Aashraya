@@ -6,8 +6,8 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
 import type { FormState } from "@/app/login/actions";
+import { uuid } from "@/lib/validation";
 
-const uuid = z.string().uuid();
 const CONDITIONS = ["good", "working", "needs_repair", "damaged", "missing"] as const;
 
 const addSchema = z.object({

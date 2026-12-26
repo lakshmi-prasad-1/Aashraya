@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAmount, parsePeriod } from "./parse";
+import { parseAmount, parseNonNegAmount, parsePeriod } from "./parse";
 
 describe("parseAmount", () => {
   it("accepts normal amounts, commas and the rupee sign", () => {
@@ -18,6 +18,25 @@ describe("parseAmount", () => {
   });
   it("allows zero when not required positive", () => {
     expect(parseAmount("0", false)).toEqual({ ok: true, value: 0 });
+  });
+});
+
+describe("parseNonNegAmount (staff money)", () => {
+  it("accepts values the old float check rejected", () => {
+    for (const [text, value] of [["19.99", 19.99], ["12,345.15", 12345.15], ["0.07", 0.07], ["4.35", 4.35], ["0", 0], ["99999999.99", 99999999.99], [" 1 200 ", 1200]] as const) {
+      expect(parseNonNegAmount(text), text).toEqual({ ok: true, value });
+    }
+  });
+  it("rejects exponents, hex, negatives, extra decimals and too-large values", () => {
+    for (const bad of ["1e3", "0x10", "-5", "1.234", "abc", "100000000"]) {
+      expect(parseNonNegAmount(bad).ok, bad).toBe(false);
+    }
+    expect(parseAmount("", false).ok).toBe(false);
+  });
+  it("uses the fallback when blank", () => {
+    expect(parseNonNegAmount("", -1)).toEqual({ ok: true, value: -1 });
+    expect(parseNonNegAmount(null)).toEqual({ ok: true, value: 0 });
+    expect(parseNonNegAmount("   ", 5)).toEqual({ ok: true, value: 5 });
   });
 });
 

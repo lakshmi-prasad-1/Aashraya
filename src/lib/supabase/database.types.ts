@@ -127,6 +127,32 @@ isOneToOne: false
       referencedColumns: ["id","building_id"]
     }
                   ]
+                },"billing_rules": {
+                  Row: {
+                    "auto_extend_days": number | null,"building_id": string | null,"checkout_rule": string,"created_at": string,"cycle_every": number,"cycle_unit": string,"due_basis": string,"due_day_of_month": number | null,"due_month_shift": number,"due_offset_days": number,"first_period": string,"id": string,"initial_terms": number,"notes": string | null,"organization_id": string,"period_anchor": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auto_extend_days"?: number | null,"building_id"?: string | null,"checkout_rule"?: string,"created_at"?: string,"cycle_every"?: number,"cycle_unit"?: string,"due_basis"?: string,"due_day_of_month"?: number | null,"due_month_shift"?: number,"due_offset_days"?: number,"first_period"?: string,"id"?: string,"initial_terms"?: number,"notes"?: string | null,"organization_id": string,"period_anchor"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "auto_extend_days"?: number | null,"building_id"?: string | null,"checkout_rule"?: string,"created_at"?: string,"cycle_every"?: number,"cycle_unit"?: string,"due_basis"?: string,"due_day_of_month"?: number | null,"due_month_shift"?: number,"due_offset_days"?: number,"first_period"?: string,"id"?: string,"initial_terms"?: number,"notes"?: string | null,"organization_id"?: string,"period_anchor"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "billing_rules_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "building_stats"
+      referencedColumns: ["organization_id","building_id"]
+    },{
+      foreignKeyName: "billing_rules_organization_id_building_id_fkey"
+      columns: ["organization_id","building_id"]
+isOneToOne: false
+      referencedRelation: "buildings"
+      referencedColumns: ["organization_id","id"]
+    }
+                  ]
                 },"building_access": {
                   Row: {
                     "building_id": string,"created_at": string,"member_id": string,"organization_id": string
@@ -457,14 +483,14 @@ isOneToOne: false
                   ]
                 },"fee_dues": {
                   Row: {
-                    "amount": number,"assignment_id": string | null,"building_id": string,"created_at": string,"created_by": string | null,"due_date": string,"id": string,"label": string,"organization_id": string,"period_end": string | null,"period_start": string,"resident_id": string
+                    "amount": number,"assignment_id": string | null,"building_id": string,"created_at": string,"created_by": string | null,"due_date": string,"id": string,"label": string,"organization_id": string,"period_end": string | null,"period_start": string,"resident_id": string,"term_no": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"assignment_id"?: string | null,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_date": string,"id"?: string,"label": string,"organization_id": string,"period_end"?: string | null,"period_start": string,"resident_id": string
+                    "amount": number,"assignment_id"?: string | null,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_date": string,"id"?: string,"label": string,"organization_id": string,"period_end"?: string | null,"period_start": string,"resident_id": string,"term_no"?: number | null
                   }
                   Update: {
-                    "amount"?: number,"assignment_id"?: string | null,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"id"?: string,"label"?: string,"organization_id"?: string,"period_end"?: string | null,"period_start"?: string,"resident_id"?: string
+                    "amount"?: number,"assignment_id"?: string | null,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_date"?: string,"id"?: string,"label"?: string,"organization_id"?: string,"period_end"?: string | null,"period_start"?: string,"resident_id"?: string,"term_no"?: number | null
                   }
                   Relationships: [
                     {
@@ -489,14 +515,14 @@ isOneToOne: false
                   ]
                 },"fee_plans": {
                   Row: {
-                    "amount": number,"archived_at": string | null,"building_id": string | null,"created_at": string,"id": string,"name": string,"notes": string | null,"organization_id": string,"period_months": number | null,"service": string,"updated_at": string
+                    "amount": number,"archived_at": string | null,"building_id": string | null,"created_at": string,"cycle_every": number | null,"cycle_mode": string,"cycle_unit": string | null,"id": string,"name": string,"notes": string | null,"organization_id": string,"period_months": number | null,"service": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"notes"?: string | null,"organization_id": string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
+                    "amount": number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"cycle_every"?: number | null,"cycle_mode": string,"cycle_unit"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"organization_id": string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "amount"?: number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"organization_id"?: string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
+                    "amount"?: number,"archived_at"?: string | null,"building_id"?: string | null,"created_at"?: string,"cycle_every"?: number | null,"cycle_mode"?: string,"cycle_unit"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"organization_id"?: string,"period_months"?: number | null,"service"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -839,14 +865,14 @@ isOneToOne: false
                   ]
                 },"recurring_expenses": {
                   Row: {
-                    "active": boolean,"amount": number,"building_id": string | null,"category_id": string,"created_at": string,"day_of_month": number,"id": string,"method": string,"notes": string | null,"organization_id": string,"title": string,"updated_at": string,"vendor": string | null
+                    "active": boolean,"amount": number,"building_id": string | null,"category_id": string,"created_at": string,"day_of_month": number,"every_months": number,"id": string,"method": string,"notes": string | null,"organization_id": string,"start_month": string,"title": string,"updated_at": string,"vendor": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"amount": number,"building_id"?: string | null,"category_id": string,"created_at"?: string,"day_of_month"?: number,"id"?: string,"method"?: string,"notes"?: string | null,"organization_id": string,"title": string,"updated_at"?: string,"vendor"?: string | null
+                    "active"?: boolean,"amount": number,"building_id"?: string | null,"category_id": string,"created_at"?: string,"day_of_month"?: number,"every_months"?: number,"id"?: string,"method"?: string,"notes"?: string | null,"organization_id": string,"start_month"?: string,"title": string,"updated_at"?: string,"vendor"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"amount"?: number,"building_id"?: string | null,"category_id"?: string,"created_at"?: string,"day_of_month"?: number,"id"?: string,"method"?: string,"notes"?: string | null,"organization_id"?: string,"title"?: string,"updated_at"?: string,"vendor"?: string | null
+                    "active"?: boolean,"amount"?: number,"building_id"?: string | null,"category_id"?: string,"created_at"?: string,"day_of_month"?: number,"every_months"?: number,"id"?: string,"method"?: string,"notes"?: string | null,"organization_id"?: string,"start_month"?: string,"title"?: string,"updated_at"?: string,"vendor"?: string | null
                   }
                   Relationships: [
                     {
@@ -959,14 +985,14 @@ isOneToOne: false
                   ]
                 },"resident_fee_assignments": {
                   Row: {
-                    "amount": number,"building_id": string,"created_at": string,"created_by": string | null,"due_offset_days": number,"ended_on": string | null,"id": string,"label": string,"organization_id": string,"period_months": number | null,"plan_id": string | null,"resident_id": string,"service": string,"start_date": string,"status": string
+                    "amount": number,"auto_extend_days": number | null,"building_id": string,"checkout_rule": string,"created_at": string,"created_by": string | null,"cycle_every": number | null,"cycle_unit": string | null,"due_basis": string,"due_day_of_month": number | null,"due_month_shift": number,"due_offset_days": number,"ended_on": string | null,"first_period": string,"id": string,"label": string,"organization_id": string,"period_anchor": string,"period_months": number | null,"plan_id": string | null,"resident_id": string,"service": string,"start_date": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"building_id": string,"created_at"?: string,"created_by"?: string | null,"due_offset_days"?: number,"ended_on"?: string | null,"id"?: string,"label": string,"organization_id": string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id": string,"service"?: string,"start_date": string,"status"?: string
+                    "amount": number,"auto_extend_days"?: number | null,"building_id": string,"checkout_rule"?: string,"created_at"?: string,"created_by"?: string | null,"cycle_every"?: number | null,"cycle_unit"?: string | null,"due_basis"?: string,"due_day_of_month"?: number | null,"due_month_shift"?: number,"due_offset_days"?: number,"ended_on"?: string | null,"first_period"?: string,"id"?: string,"label": string,"organization_id": string,"period_anchor"?: string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id": string,"service"?: string,"start_date": string,"status"?: string
                   }
                   Update: {
-                    "amount"?: number,"building_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_offset_days"?: number,"ended_on"?: string | null,"id"?: string,"label"?: string,"organization_id"?: string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id"?: string,"service"?: string,"start_date"?: string,"status"?: string
+                    "amount"?: number,"auto_extend_days"?: number | null,"building_id"?: string,"checkout_rule"?: string,"created_at"?: string,"created_by"?: string | null,"cycle_every"?: number | null,"cycle_unit"?: string | null,"due_basis"?: string,"due_day_of_month"?: number | null,"due_month_shift"?: number,"due_offset_days"?: number,"ended_on"?: string | null,"first_period"?: string,"id"?: string,"label"?: string,"organization_id"?: string,"period_anchor"?: string,"period_months"?: number | null,"plan_id"?: string | null,"resident_id"?: string,"service"?: string,"start_date"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -1536,6 +1562,35 @@ isOneToOne: false
             "_apply_credit":
 { Args: { "p_resident": string }; Returns: undefined
                            },
+"_billing_rule":
+{ Args: { "p_building": string,"p_org": string }; Returns: {
+              "auto_extend_days": number | null,
+"building_id": string | null,
+"checkout_rule": string,
+"created_at": string,
+"cycle_every": number,
+"cycle_unit": string,
+"due_basis": string,
+"due_day_of_month": number | null,
+"due_month_shift": number,
+"due_offset_days": number,
+"first_period": string,
+"id": string,
+"initial_terms": number,
+"notes": string | null,
+"organization_id": string,
+"period_anchor": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "billing_rules"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"_building_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "_complaint_for_update":
 { Args: { "p_id": string }; Returns: {
               "area_id": string | null,
@@ -1569,13 +1624,19 @@ isOneToOne: false
 { Args: { "p_due": string }; Returns: number
                            },
 "_generate_dues":
-{ Args: { "p_assignment": string,"p_from": string,"p_terms": number }; Returns: undefined
+{ Args: { "p_assignment": string,"p_skip"?: number,"p_terms": number }; Returns: number
                            },
 "_insert_layout":
 { Args: { "p_building": string,"p_layout": Json,"p_org": string }; Returns: undefined
                            },
 "_insert_rooms":
 { Args: { "p_building": string,"p_floor": string,"p_org": string,"p_rooms": Json }; Returns: undefined
+                           },
+"_is_platform_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"_legacy_months":
+{ Args: { "p_every": number,"p_unit": string }; Returns: number
                            },
 "_my_resident_login":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1592,11 +1653,31 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"_notify_import":
+{ Args: { "p_building": string,"p_count": number,"p_org": string }; Returns: undefined
+                           },
 "_notify_members":
 { Args: { "p_body": string,"p_building": string,"p_dedupe": string,"p_exclude": string,"p_kind": string,"p_link": string,"p_org": string,"p_perm": string,"p_title": string }; Returns: undefined
                            },
+"_owner_orgs":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"_perm_orgs":
+{ Args: { "perm": string }; Returns: string[]
+                           },
+"_resolve_terms":
+{ Args: { "p_building": string,"p_options": Json,"p_org": string,"p_plan": string }; Returns: Json
+                           },
 "_staff_advance_balance":
 { Args: { "p_staff": string }; Returns: number
+                           },
+"_staff_ids":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"_term_row":
+{ Args: { "p_amount": number,"p_anchor": string,"p_basis": string,"p_due_day": number,"p_every": number,"p_first": string,"p_k": number,"p_offset": number,"p_shift": number,"p_start": string,"p_unit": string }; Returns: {
+              "amt": number,"due": string,"part": boolean,"pe": string,"ps": string,"skip": boolean
+            }[]
                            },
 "add_adjustment":
 { Args: { "p_amount": number,"p_due": string,"p_kind": string,"p_reason": string }; Returns: undefined
@@ -1643,6 +1724,9 @@ isOneToOne: false
 "create_custom_role":
 { Args: { "p_keys": (string)[],"p_name": string,"p_org": string }; Returns: string
                            },
+"create_fee_assignment":
+{ Args: { "p_amount": number,"p_label": string,"p_options"?: Json,"p_plan": string,"p_resident": string,"p_start": string,"p_terms": number }; Returns: string
+                           },
 "create_monthly_recurring_expenses":
 { Args: { "p_month": string,"p_org": string }; Returns: number
                            },
@@ -1657,6 +1741,12 @@ isOneToOne: false
                            },
 "delete_custom_role":
 { Args: { "p_role": string }; Returns: undefined
+                           },
+"effective_billing_rule":
+{ Args: { "p_building": string,"p_org": string }; Returns: Json
+                           },
+"extend_fee_dues":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "fees_overview":
 { Args: { "p_month_start": string,"p_org": string,"p_today": string }; Returns: Json
@@ -1686,10 +1776,16 @@ isOneToOne: false
 { Args: { "p_login": string }; Returns: undefined
                            },
 "mark_notifications_read":
-{ Args: { "p_ids"?: (string)[] }; Returns: number
+{ Args: { "p_ids"?: (string)[],"p_org"?: string }; Returns: number
+                           },
+"my_org_context":
+{ Args: { "p_slug": string }; Returns: Json
                            },
 "my_org_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_permissions":
+{ Args: { "p_org": string }; Returns: (string)[]
                            },
 "my_portal":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1702,6 +1798,14 @@ isOneToOne: false
                            },
 "pay_salary":
 { Args: { "p_advance_recovered": number,"p_deductions": number,"p_gross": number,"p_method": string,"p_month": string,"p_note": string,"p_paid_on": string,"p_reference": string,"p_staff": string }; Returns: string
+                           },
+"preview_billing":
+{ Args: { "p_amount": number,"p_building": string,"p_options"?: Json,"p_org": string,"p_plan"?: string,"p_start": string,"p_terms"?: number }; Returns: {
+              "amount": number,"due_date": string,"part": boolean,"period_end": string,"period_start": string,"term_no": number
+            }[]
+                           },
+"prune_housekeeping":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "record_deposit":
 { Args: { "p_amount": number,"p_date": string,"p_kind": string,"p_method": string,"p_note": string,"p_reference": string,"p_resident": string }; Returns: undefined
@@ -1735,6 +1839,9 @@ isOneToOne: false
                            },
 "reverse_salary":
 { Args: { "p_reason": string,"p_salary": string }; Returns: undefined
+                           },
+"revoke_user_sessions":
+{ Args: { "p_user": string }; Returns: undefined
                            },
 "search_residents":
 { Args: { "p_building"?: string,"p_limit"?: number,"p_offset"?: number,"p_org": string,"p_query"?: string,"p_status"?: string,"p_today"?: string }; Returns: {

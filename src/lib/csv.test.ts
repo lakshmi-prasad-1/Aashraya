@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, parseCsv, toCsv } from "./csv";
+import { csvCell, parseCsv, parseCsvWithLines, toCsv } from "./csv";
 
 describe("csv writing", () => {
   it("quotes commas, quotes and newlines", () => {
@@ -30,5 +30,13 @@ describe("csv reading", () => {
   });
   it("ignores a BOM", () => {
     expect(parseCsv("\uFEFFa,b\n1,2")[0]).toEqual(["a", "b"]);
+  });
+  it("reports the real line of each row, counting dropped blank rows and multi-line cells", () => {
+    const r = parseCsvWithLines('name,note\r\n\r\nRavi,"a\nb"\n\n,\nAsha,x');
+    expect(r.rows).toEqual([["name", "note"], ["Ravi", "a\nb"], ["Asha", "x"]]);
+    expect(r.lineNumbers).toEqual([1, 3, 7]);
+  });
+  it("counts lone CR line endings and ignores the BOM", () => {
+    expect(parseCsvWithLines("\uFEFFa\r1\r\r3").lineNumbers).toEqual([1, 2, 4]);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@/components/kit";
 import { ActionForm, Field, Select, SubmitButton } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { residentPortalFieldLabel, type ResidentPortalField } from "@/features/residents/portal-fields";
@@ -35,7 +36,7 @@ function ProfileInput({ field }: { field: ResidentPortalField }) {
 
   if (field.type === "select") {
     return (
-      <Select label={label} name={name} defaultValue={value} required={field.required}>
+      <Select label={label} optional={!field.required} name={name} defaultValue={value} required={field.required}>
         <option value="">Choose…</option>
         {(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
       </Select>
@@ -45,9 +46,9 @@ function ProfileInput({ field }: { field: ResidentPortalField }) {
   if (field.type === "textarea") {
     return (
       <label className="block text-sm">
-        <span className="mb-2 block font-semibold text-zinc-700">{label}</span>
+        <span className="mb-2 flex flex-wrap items-baseline gap-x-1.5 font-medium text-zinc-700">{label}{field.required ? null : <span className="text-xs font-normal text-zinc-500">(optional)</span>}</span>
         <textarea name={name} defaultValue={value} maxLength={field.key === "address" ? 300 : 500} required={field.required}
-          className="min-h-24 w-full border bg-white px-3.5 py-3 text-base shadow-sm shadow-zinc-900/[0.025] sm:text-sm" />
+          className="min-h-24 w-full border bg-white px-3.5 py-3 text-base sm:text-sm" />
       </label>
     );
   }
@@ -55,6 +56,7 @@ function ProfileInput({ field }: { field: ResidentPortalField }) {
   return (
     <Field
       label={label}
+      optional={!field.required}
       name={name}
       type={field.type === "number" || field.type === "date" ? field.type : "text"}
       inputMode={field.key === "phone" || field.key === "alt_phone" || field.key === "guardian_phone" ? "tel" : undefined}
@@ -69,11 +71,10 @@ export function MyProfile({ fields }: { fields: ResidentPortalField[] }) {
   const editableFields = fields.filter((field) => field.editable);
 
   return (
-    <section className="mt-7 rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-card" aria-labelledby="my-profile-heading">
+    <Card className="mt-7">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Personal information</p>
-        <h2 id="my-profile-heading" className="mt-1 font-display text-2xl font-medium tracking-tight text-zinc-900">My Profile</h2>
-        <p className="mt-1 text-sm text-zinc-500">Your information is kept in sync with the resident record managed by your property.</p>
+        <h2 id="my-profile-heading" className="font-display text-xl font-medium tracking-tight text-zinc-900">My details</h2>
+        <p className="mt-1 text-sm text-zinc-600">These come from your resident record.</p>
       </div>
 
       {fields.length > 0 ? (
@@ -82,21 +83,21 @@ export function MyProfile({ fields }: { fields: ResidentPortalField[] }) {
             const label = residentPortalFieldLabel(field.key, field.label);
             return (
             <div key={field.key} className={field.type === "textarea" ? "sm:col-span-2" : ""}>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</dt>
+              <dt className="text-sm font-medium text-zinc-600">{label}</dt>
               <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-900">{displayValue(field)}</dd>
             </div>
             );
           })}
         </dl>
       ) : (
-        <p className="mt-4 rounded-xl bg-zinc-50 px-3 py-3 text-sm text-zinc-600">
+        <p className="mt-4 rounded-lg bg-zinc-50 px-3 py-3 text-sm text-zinc-600">
           Your property has not shared profile fields yet. Please contact the property team if you need help.
         </p>
       )}
 
       {editableFields.length > 0 ? (
         <details className="mt-5 border-t border-zinc-100 pt-4">
-          <summary className="cursor-pointer text-sm font-semibold text-blue-700">Edit allowed details</summary>
+          <summary className="inline-flex min-h-10 cursor-pointer list-none items-center rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 [&::-webkit-details-marker]:hidden">Edit details</summary>
           <ActionForm action={updateMyProfile} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               {editableFields.map((field) => <ProfileInput key={field.key} field={field} />)}
@@ -105,6 +106,6 @@ export function MyProfile({ fields }: { fields: ResidentPortalField[] }) {
           </ActionForm>
         </details>
       ) : null}
-    </section>
+    </Card>
   );
 }

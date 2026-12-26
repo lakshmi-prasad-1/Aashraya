@@ -2,13 +2,19 @@ import { describe, expect, it } from "vitest";
 import { buildDonutSlices, calcDelta, calcRate, compactNumber, describeArcSegment, niceScale } from "./charts";
 
 describe("chart helpers", () => {
-  it("formats compact numbers with Indian suffixes", () => {
-    expect(compactNumber(0)).toBe("0");
-    expect(compactNumber(750)).toBe("750");
-    expect(compactNumber(12500)).toBe("12.5k");
-    expect(compactNumber(250000)).toBe("2.5L");
-    expect(compactNumber(15000000)).toBe("1.5Cr");
-    expect(compactNumber(-4500)).toBe("-4.5k");
+  it("formats compact rupee amounts in Indian style", () => {
+    expect(compactNumber(0)).toBe("₹0");
+    expect(compactNumber(750)).toBe("₹750");
+    expect(compactNumber(999)).toBe("₹999");
+    expect(compactNumber(1000)).toBe("₹1,000");
+    expect(compactNumber(45000)).toBe("₹45,000");
+    expect(compactNumber(99999)).toBe("₹99,999");
+    expect(compactNumber(100000)).toBe("₹1L");
+    expect(compactNumber(120000)).toBe("₹1.2L");
+    expect(compactNumber(250000)).toBe("₹2.5L");
+    expect(compactNumber(15000000)).toBe("₹1.5Cr");
+    expect(compactNumber(12000000)).toBe("₹1.2Cr");
+    expect(compactNumber(-4500)).toBe("-₹4,500");
   });
 
   it("picks nice 4-step grid scales", () => {

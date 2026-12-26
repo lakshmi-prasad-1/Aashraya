@@ -33,18 +33,18 @@ export function NewResidentForm({
       <CustomFieldInputs defs={defs} />
 
       {type?.includes_stay ? (
-        <Select label="Give a bed now (optional, you can do it later)" name="bedId" defaultValue="">
-          <option value="">Don&apos;t assign a bed yet</option>
+        <Select label="Bed" optional hint="You can give a bed later." name="bedId" defaultValue="">
+          <option value="">No bed yet</option>
           {beds.map((b) => (
             <option key={b.bed_id} value={b.bed_id}>{b.floor_label} · Room {b.room_label} · Bed {b.bed_label}</option>
           ))}
         </Select>
       ) : (
-        <p className="text-sm text-zinc-500">This resident type has no accommodation, so no bed is needed.</p>
+        <p className="text-sm text-zinc-600">This resident type does not include a bed.</p>
       )}
       {type?.includes_stay && beds.length === 0 ? <p className="text-sm text-amber-700">No free beds in this building right now.</p> : null}
 
-      <SubmitButton pendingText="Saving…">Save resident</SubmitButton>
+      <SubmitButton pendingText="Saving…">Add resident</SubmitButton>
     </ActionForm>
   );
 }

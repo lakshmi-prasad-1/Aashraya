@@ -14,12 +14,15 @@ import {
   type Layout,
 } from "@/features/buildings/layout";
 import { Field, FormMessage, PendingProvider, Select, SubmitButton, useActionForm } from "@/components/ui";
+import { Card } from "@/components/kit";
 
 type DraftRoom = { key: number; label: string; beds: number; categoryId: string };
 type DraftFloor = { key: number; label: string; rooms: DraftRoom[] };
 type Category = { id: string; name: string };
 
-const smallInput = "rounded border border-zinc-300 bg-white px-2 py-1 text-sm outline-none focus:border-zinc-900";
+const smallInput = "min-h-10 rounded-lg border border-zinc-300 bg-white px-2 text-sm";
+const smallButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50";
+const dangerButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-sm font-semibold text-red-700 hover:bg-red-50";
 
 export function BuildingWizard({ slug, categories }: { slug: string; categories: Category[] }) {
   const { state, pending, formProps } = useActionForm(createBuilding);
@@ -118,7 +121,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
     if (problem) {
       e.preventDefault();
       setClientError(problem);
-    } else if (layout.floors.length === 0 && !window.confirm("Create the building with no floors yet? You can add them later.")) {
+    } else if (layout.floors.length === 0 && !window.confirm("Add the building with no floors yet? You can add them later.")) {
       e.preventDefault();
     } else {
       setClientError(null);
@@ -132,19 +135,19 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="layout" value={JSON.stringify(layout)} />
 
-      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
-        <h2 className="text-base font-semibold">1. Building details</h2>
+      <Card className="space-y-3">
+        <h2 className="font-display text-xl font-medium text-zinc-900">1. Building details</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2"><Field label="Building name" name="name" required maxLength={LIMITS.label} /></div>
-          <Field label="Short code (optional)" name="code" maxLength={20} />
+          <Field label="Short code" name="code" maxLength={20} optional />
         </div>
-        <Field label="Address / location (optional)" name="address" />
-      </section>
+        <Field label="Address" name="address" optional />
+      </Card>
 
-      <section className="space-y-3 rounded-xl border border-zinc-200 bg-white shadow-card p-4">
-        <h2 className="text-base font-semibold">2. Quick start (optional)</h2>
+      <Card className="space-y-3">
+        <h2 className="font-display text-xl font-medium text-zinc-900">2. Quick start <span className="font-sans text-sm font-normal text-zinc-500">(optional)</span></h2>
         <p className="text-sm text-zinc-600">
-          Enter rough numbers to generate a starting grid. Nothing here is fixed. You can change any floor, room or bed below.
+          Enter rough numbers to fill in a starting layout. You can change any floor, room or bed below.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <NumberBox label="Floors" value={qFloors} onChange={setQFloors} />
@@ -156,46 +159,46 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
               <option value="numbers">1, 2, 3…</option>
             </Select>
           </div>
-          <button type="button" onClick={generate} className="rounded-lg border border-zinc-900 px-4 py-2 text-sm font-medium hover:bg-zinc-100">
+          <button type="button" onClick={generate} className={smallButton}>
             Generate layout
           </button>
         </div>
-      </section>
+      </Card>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">3. Review and adjust</h2>
-          <button type="button" onClick={addFloor} className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:bg-zinc-50">
-            + Add floor
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-xl font-medium text-zinc-900">3. Review and adjust</h2>
+          <button type="button" onClick={addFloor} className={smallButton}>
+            Add floor
           </button>
         </div>
 
         {floors.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-500">
-            No floors yet. Use Quick start above or click &ldquo;Add floor&rdquo;.
+          <p className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-600">
+            No floors yet. Use Quick start above or press Add floor.
           </p>
         ) : null}
 
         {floors.map((f, fi) => (
-          <div key={f.key} className="rounded-xl border border-zinc-200 bg-white shadow-card p-4">
+          <Card key={f.key}>
             <div className="flex flex-wrap items-center gap-2">
               <input
                 aria-label="Floor name"
                 value={f.label}
                 onChange={(e) => updateFloor(f.key, { label: e.target.value })}
-                className={`${smallInput} w-44 font-medium`}
+                className={`${smallInput} w-full font-medium sm:w-44`}
               />
-              <span className="text-sm text-zinc-500">
+              <span className="text-sm text-zinc-600">
                 {f.rooms.length} rooms · {f.rooms.reduce((s, r) => s + r.beds, 0)} beds
               </span>
-              <div className="ml-auto flex gap-2 text-sm">
-                <button type="button" onClick={() => addRooms(f.key, 1)} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-50">+ Room</button>
-                <button type="button" onClick={() => addRooms(f.key, 5)} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-50">+ 5 rooms</button>
-                <button type="button" onClick={() => duplicateFloor(f.key)} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-50">Duplicate floor</button>
+              <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+                <button type="button" onClick={() => addRooms(f.key, 1)} className={smallButton}>Add room</button>
+                <button type="button" onClick={() => addRooms(f.key, 5)} className={smallButton}>Add 5 rooms</button>
+                <button type="button" onClick={() => duplicateFloor(f.key)} className={smallButton}>Duplicate floor</button>
                 <button
                   type="button"
                   onClick={() => window.confirm(`Remove "${f.label}" from the layout?`) && setFloors((fs) => fs.filter((x) => x.key !== f.key))}
-                  className="rounded border border-red-300 px-2 py-1 text-red-700 hover:bg-red-50"
+                  className={dangerButton}
                 >
                   Remove
                 </button>
@@ -204,12 +207,12 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
 
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {f.rooms.map((r) => (
-                <div key={r.key} className="flex items-center gap-1 rounded border border-zinc-200 p-2">
+                <div key={r.key} className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 p-2">
                   <input
                     aria-label="Room name"
                     value={r.label}
                     onChange={(e) => updateRoom(f.key, r.key, { label: e.target.value })}
-                    className={`${smallInput} w-16`}
+                    className={`${smallInput} w-20`}
                   />
                   <input
                     aria-label="Number of beds"
@@ -218,15 +221,15 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
                     max={LIMITS.bedsPerRoom}
                     value={r.beds}
                     onChange={(e) => updateRoom(f.key, r.key, { beds: Math.min(LIMITS.bedsPerRoom, Math.max(0, Number(e.target.value) || 0)) })}
-                    className={`${smallInput} w-14`}
+                    className={`${smallInput} w-20`}
                   />
-                  <span className="text-xs text-zinc-500">beds</span>
+                  <span className="text-sm text-zinc-600">beds</span>
                   {categories.length > 0 ? (
                     <select
                       aria-label="Room type"
                       value={r.categoryId}
                       onChange={(e) => updateRoom(f.key, r.key, { categoryId: e.target.value })}
-                      className={`${smallInput} min-w-0 flex-1`}
+                      className={`${smallInput} min-w-32 flex-1`}
                     >
                       <option value="">Type…</option>
                       {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -236,26 +239,26 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
                     type="button"
                     aria-label={`Remove room ${r.label}`}
                     onClick={() => updateFloor(f.key, { rooms: f.rooms.filter((x) => x.key !== r.key) })}
-                    className="px-1 text-zinc-400 hover:text-red-600"
+                    className={dangerButton}
                   >
-                    ✕
+                    Remove
                   </button>
                 </div>
               ))}
             </div>
-            {fi === 0 && f.rooms.length === 0 ? <p className="mt-2 text-sm text-zinc-500">No rooms on this floor yet.</p> : null}
-          </div>
+            {fi === 0 && f.rooms.length === 0 ? <p className="mt-2 text-sm text-zinc-600">No rooms on this floor yet.</p> : null}
+          </Card>
         ))}
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 bg-white px-4 py-3">
         <p className="text-sm text-zinc-700">
           <b>{totals.floors}</b> floors · <b>{totals.rooms}</b> rooms · <b>{totals.beds}</b> beds
         </p>
         <div className="flex flex-col items-end gap-2">
           {clientError ? <p role="alert" className="text-sm text-red-700">{clientError}</p> : null}
           <FormMessage state={state} />
-          <SubmitButton pendingText="Creating building…">Create building</SubmitButton>
+          <SubmitButton pendingText="Adding building…">Add building</SubmitButton>
         </div>
       </div>
     </form>
@@ -266,13 +269,13 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
 function NumberBox({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium text-zinc-700">{label}</span>
+      <span className="mb-2 block font-medium text-zinc-700">{label}</span>
       <input
         type="number"
         min={0}
         value={value}
         onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
-        className="w-28 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base"
+        className="w-28 border bg-white px-3 py-2 text-base"
       />
     </label>
   );

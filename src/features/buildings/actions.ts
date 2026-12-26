@@ -7,9 +7,9 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/app/login/actions";
 import { dbError } from "@/lib/db-error";
+import { uuid } from "@/lib/validation";
 import { findDuplicate, layoutSchema, nextBedLabels, nextRoomLabels, LIMITS, type BedStyle } from "./layout";
 
-const uuid = z.string().uuid();
 const name = z.string().trim().min(1, "Name can't be empty").max(LIMITS.label, `Name can be at most ${LIMITS.label} characters`);
 const optionalText = z.string().trim().max(300).optional().transform((v) => v || null);
 const bedStyle = z.enum(["letters", "numbers"]).default("letters");
@@ -19,9 +19,8 @@ async function ctx() {
   return createClient();
 }
 
-function done(slug: string, buildingId: string): FormState {
+function done(slug: string): FormState {
   revalidatePath(`/o/${slug}`, "layout");
-  void buildingId;
   return { success: "Saved" };
 }
 
@@ -31,7 +30,9 @@ function done(slug: string, buildingId: string): FormState {
 export async function createBuilding(_prev: FormState, formData: FormData): Promise<FormState> {
   const supabase = await ctx();
 
-  const slug = z.string().min(1).parse(formData.get("slug"));
+  const slugParsed = z.string().min(1).safeParse(formData.get("slug"));
+  if (!slugParsed.success) return { error: "Invalid request" };
+  const slug = slugParsed.data;
   const meta = z
     .object({ name, code: z.string().trim().max(20).optional(), address: optionalText })
     .safeParse({ name: formData.get("name"), code: formData.get("code") ?? "", address: formData.get("address") ?? "" });
@@ -90,7 +91,7 @@ export async function updateBuilding(_prev: FormState, formData: FormData): Prom
     .select("id");
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
-  return done(slug, id.data);
+  return done(slug);
 }
 
 export async function archiveBuilding(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -127,7 +128,7 @@ export async function addFloor(_prev: FormState, formData: FormData): Promise<Fo
     p_layout: { floors: [{ label: label.data, rooms: [] }] },
   });
   if (error) return { error: dbError(error) };
-  return done(slug, buildingId.data);
+  return done(slug);
 }
 
 export async function renameFloor(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -141,7 +142,7 @@ export async function renameFloor(_prev: FormState, formData: FormData): Promise
   const { data, error } = await supabase.from("floors").update({ label: label.data }).eq("id", id.data).select("id");
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
-  return done(slug, "");
+  return done(slug);
 }
 
 export async function archiveFloor(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -189,7 +190,7 @@ export async function addRooms(_prev: FormState, formData: FormData): Promise<Fo
     p_rooms: labels.map((label) => ({ label, category_id: categoryId, beds: bedLabelList })),
   });
   if (error) return { error: dbError(error) };
-  return done(slug, floor.building_id);
+  return done(slug);
 }
 
 export async function updateRoom(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -206,7 +207,7 @@ export async function updateRoom(_prev: FormState, formData: FormData): Promise<
     .from("rooms").update({ label: label.data, category_id: categoryId.data }).eq("id", id.data).select("id");
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
-  return done(slug, "");
+  return done(slug);
 }
 
 export async function archiveRoom(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -238,7 +239,7 @@ export async function addBeds(_prev: FormState, formData: FormData): Promise<For
     labels.map((label) => ({ organization_id: room.organization_id, building_id: room.building_id, room_id: room.id, label })),
   );
   if (error) return { error: dbError(error) };
-  return done(slug, room.building_id);
+  return done(slug);
 }
 
 export async function updateBed(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -253,7 +254,7 @@ export async function updateBed(_prev: FormState, formData: FormData): Promise<F
     .from("beds").update({ label: parsed.data.label, status: parsed.data.status }).eq("id", parsed.data.bedId).select("id");
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
-  return done(slug, "");
+  return done(slug);
 }
 
 export async function archiveBed(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -293,7 +294,7 @@ export async function addArea(_prev: FormState, formData: FormData): Promise<For
     area_type_id: parsed.data.areaTypeId,
   });
   if (error) return { error: dbError(error) };
-  return done(slug, building.id);
+  return done(slug);
 }
 
 export async function archiveArea(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -315,5 +316,5 @@ async function archive(table: "floors" | "rooms" | "beds" | "areas", formData: F
     .select("id");
   if (error) return { error: dbError(error) };
   if (!data?.length) return { error: "Not found, or you don't have permission." };
-  return done(slug, "");
+  return done(slug);
 }

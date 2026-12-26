@@ -207,3 +207,26 @@ export async function archiveResidentAnnouncement(_prev: FormState, formData: Fo
   revalidatePath("/me");
   return { success: "Announcement removed" };
 }
+
+/** Name, city, currency and time zone of the organization. Each organization sets its own; nothing assumes one country. */
+export async function updateOrganization(_prev: FormState, formData: FormData): Promise<FormState> {
+  const slug = String(formData.get("slug"));
+  const { supabase, orgId } = await orgFor(slug);
+  if (!orgId) return { error: "Organization not found" };
+  const name = z.string().trim().min(1, "Enter the organization name").max(80).safeParse(formData.get("name"));
+  const city = z.string().trim().max(60).safeParse(formData.get("city") ?? "");
+  const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Use a 3-letter currency code, for example INR or USD").safeParse(formData.get("currency"));
+  const timezone = z.string().trim().min(1, "Choose a time zone").safeParse(formData.get("timezone"));
+  if (!name.success) return { error: name.error.issues[0].message };
+  if (!city.success) return { error: "City is too long" };
+  if (!currency.success) return { error: currency.error.issues[0].message };
+  if (!timezone.success) return { error: timezone.error.issues[0].message };
+  try { new Intl.NumberFormat("en", { style: "currency", currency: currency.data }); } catch { return { error: "That currency code is not recognised" }; }
+  try { new Intl.DateTimeFormat("en", { timeZone: timezone.data }); } catch { return { error: "That time zone is not recognised. Use a name like Asia/Kolkata or Europe/London" }; }
+
+  const { error } = await supabase.from("organizations")
+    .update({ name: name.data, city: city.data || null, currency: currency.data, timezone: timezone.data }).eq("id", orgId);
+  if (error) return { error: dbError(error) };
+  revalidatePath(`/o/${slug}`, "layout");
+  return { success: "Organization settings saved. Dates and amounts now follow them." };
+}

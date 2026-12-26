@@ -12,7 +12,7 @@ async function login(ctx, loginId) {
   page.setDefaultTimeout(15000);
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(loginId);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/o\//);
   return page;
@@ -66,7 +66,7 @@ try {
   check("dashboard shows the collected figure from the database (₹4,234)", Number(sum.collected) === 4234 && body.includes(rupee(sum.collected)), rupee(sum.collected));
   check("dashboard shows the outstanding figure (₹10,766)", Number(sum.outstanding) === 10766 && body.includes(rupee(sum.outstanding)), rupee(sum.outstanding));
   check("dashboard shows the spending figure (₹777)", body.includes(rupee(777)));
-  check("dashboard shows occupancy and the 6-month table", /occupancy/i.test(body) && /last six months/i.test(body));
+  check("dashboard shows occupancy and the 6-month table", /occupied|occupancy/i.test(body) && /last (six|6) months/i.test(body), `occupancy:${/occupied|occupancy/i.test(body)} trend:${/last (six|6) months/i.test(body)}`);
 
   await po.goto(`${APP}/o/${slug}/dashboard?building=${bB}`);
   const bBody = await po.locator("main").innerText();

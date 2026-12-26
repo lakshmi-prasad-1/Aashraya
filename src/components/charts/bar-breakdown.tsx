@@ -22,7 +22,7 @@ export function BarBreakdown({
   emptyText?: string;
 }) {
   if (items.length === 0) {
-    return <p className="py-6 text-center text-sm text-zinc-500">{emptyText}</p>;
+    return <p className="py-6 text-center text-sm text-zinc-600">{emptyText}</p>;
   }
 
   const peak = maxValue ?? Math.max(...items.map((i) => i.value), 1);
@@ -38,7 +38,7 @@ export function BarBreakdown({
               <span className="shrink-0 tabular-nums font-semibold text-zinc-900">
                 {item.valueLabel}
                 {item.secondaryLabel ? (
-                  <span className="ml-1.5 text-xs font-normal text-zinc-500">{item.secondaryLabel}</span>
+                  <span className="ml-1.5 text-xs font-normal text-zinc-600">{item.secondaryLabel}</span>
                 ) : null}
               </span>
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reminderMessage, whatsappLink, whatsappNumber } from "./whatsapp";
+import { receiptWhatsAppUrl, reminderMessage, whatsappLink, whatsappNumber } from "./whatsapp";
 
 describe("whatsappNumber", () => {
   it("adds 91 to ten-digit mobiles and strips punctuation", () => {
@@ -31,5 +31,21 @@ describe("links", () => {
   });
   it("returns null without a usable phone", () => {
     expect(whatsappLink("123", "hi")).toBeNull();
+  });
+});
+
+describe("receiptWhatsAppUrl", () => {
+  const input = { residentName: "Ravi", orgName: "Sunrise PG", receiptNo: "RC-0042", amountText: "₹5,000", paidOnText: "26 Dec 2026" };
+  it("builds a wa.me link carrying the receipt details", () => {
+    const link = receiptWhatsAppUrl("98765 43210", input)!;
+    expect(link.startsWith("https://wa.me/919876543210?text=")).toBe(true);
+    const text = decodeURIComponent(link.split("text=")[1]);
+    expect(text).toContain("RC-0042");
+    expect(text).toContain("₹5,000");
+    expect(text).toContain("Sunrise PG");
+  });
+  it("returns null without a usable phone", () => {
+    expect(receiptWhatsAppUrl("123", input)).toBeNull();
+    expect(receiptWhatsAppUrl(null, input)).toBeNull();
   });
 });

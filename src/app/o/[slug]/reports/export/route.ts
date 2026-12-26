@@ -3,7 +3,7 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { toCsv } from "@/lib/csv";
 import { todayIn } from "@/lib/format";
-import { findReport } from "@/features/reports/reports";
+import { findReport, TOO_MANY_ROWS } from "@/features/reports/reports";
 import { readReportParams } from "@/features/reports/params";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   let result;
   try {
     result = await report.run({ supabase, orgId: org.id, building: p.building, from: p.from, to: p.to, today });
-  } catch {
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "unknown error";
+    console.error(`report export failed (${report.key}):`, message);
+    if (message === TOO_MANY_ROWS) return new Response(TOO_MANY_ROWS, { status: 422 });
     return new Response("Could not build this report. Please try again.", { status: 500 });
   }
   const name = report.usesRange ? `${slug}-${report.key}-${p.from}_to_${p.to}.csv` : `${slug}-${report.key}-${today}.csv`;

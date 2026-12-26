@@ -13,7 +13,7 @@ async function login(ctx, loginId, pw = password) {
   page.setDefaultTimeout(20000);
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(loginId);
-  await page.getByLabel("Password").fill(pw);
+  await page.getByLabel("Password", { exact: true }).fill(pw);
   await page.getByRole("button", { name: "Sign in" }).click();
   return page;
 }
@@ -65,7 +65,7 @@ try {
   const go = async (q, extra = "") => { await po.goto(`${APP}/o/${slug}/residents?q=${encodeURIComponent(q)}${extra}`); await po.getByRole("heading", { name: "Residents", exact: true }).waitFor(); };
   await po.goto(`${APP}/o/${slug}/residents`);
   await po.getByLabel("Search residents").fill("ravi 101");
-  await po.getByRole("button", { name: "Search", exact: true }).click();
+  await po.getByRole("button", { name: "Show", exact: true }).click();
   await po.waitForURL(/q=ravi\+101|q=ravi%20101/);
   check("typing 'ravi 101' (name + room) finds exactly one resident", JSON.stringify(await rows()) === JSON.stringify(["Ravi Kumar"]), JSON.stringify(await rows()));
   check("the page says what it searched for", (await po.getByText(/matching "ravi 101"/).count()) === 1);
@@ -79,10 +79,10 @@ try {
   check("a search with no match explains what to try", (await po.getByText(/Nothing matches/).count()) === 1);
 
   // ---- paging ----------------------------------------------------------------------------------------------
-  await po.goto(`${APP}/o/${slug}/residents`);
-  check("the list is paged (50 a page) and shows the real total", (await po.locator("tbody tr").count()) === 50 && (await po.getByText("59 currently staying").count()) === 1 && (await po.getByText("Page 1 of 2").count()) === 1);
-  await po.getByRole("link", { name: /Next/ }).click();
-  await po.getByText("Page 2 of 2").waitFor();
+  await po.goto(`${APP}/o/${slug}/residents?pageSize=50`);
+  check("the list is paged (50 a page) and shows the real total", (await po.locator("tbody tr").count()) === 50 && (await po.getByText("59 currently staying").count()) === 1 && (await po.getByText(/Showing\s*1.50\s*of\s*59/).count()) === 1);
+  await po.getByRole("link", { name: /Next/ }).first().click();
+  await po.getByText(/Showing\s*51.59\s*of\s*59/).waitFor();
   check("page 2 shows the remaining 9 residents", (await po.locator("tbody tr").count()) === 9);
   await po.goto(`${APP}/o/${slug}/residents?page=999`);
   check("a page number past the end is handled (empty, no crash)", (await po.getByRole("heading", { name: "Residents", exact: true }).count()) === 1);
@@ -122,12 +122,12 @@ try {
 
   // ---- roles page --------------------------------------------------------------------------------------------
   await po.goto(`${APP}/o/${slug}/roles`);
-  await po.getByRole("heading", { name: "Roles and permissions" }).waitFor();
+  await po.getByRole("heading", { name: "Roles" }).waitFor();
   check("the roles page lists Owner (locked), Manager and Staff", (await po.getByText("Full access").count()) === 1 && (await po.getByRole("heading", { name: "Manager" }).count()) === 1);
   await po.getByLabel("Role name").fill("Accountant");
-  const newRole = po.locator("form", { has: po.getByRole("button", { name: "Create role" }) });
+  const newRole = po.locator("form", { has: po.getByRole("button", { name: "Add role" }) });
   await newRole.getByLabel("View fee plans, dues and payments").check();
-  await newRole.getByRole("button", { name: "Create role" }).click();
+  await newRole.getByRole("button", { name: "Add role" }).click();
   await po.getByText(/Role "Accountant" created/).waitFor();
   await po.reload();
   check("the new role appears with the permissions chosen", (await po.getByRole("heading", { name: "Accountant" }).count()) === 1);
@@ -139,6 +139,7 @@ try {
   await po.goto(`${APP}/o/${slug}/roles`);
   po.on("dialog", (d) => d.accept());
   await po.locator("section", { has: po.getByRole("heading", { name: "Accountant" }) }).getByRole("button", { name: "Delete role" }).click();
+  await po.getByRole("dialog").getByRole("button", { name: "Delete role" }).click();
   await po.getByRole("heading", { name: "Accountant" }).waitFor({ state: "detached" });
   check("an unused role can be deleted from the page", (await admin.from("roles").select("id").eq("id", accRole)).data.length === 0);
   await pm.goto(`${APP}/o/${slug}/roles`);
@@ -155,7 +156,7 @@ try {
   check("the Money filter keeps only money entries", (await po.locator("tbody tr").count()) >= 1 && !/Resident added|Staff member added/.test(await po.locator("main").innerText()));
   await po.locator("#main-content").getByRole("link", { name: "Residents", exact: true }).click();
   await po.waitForURL(/group=people/);
-  check("the Residents filter lists residents being added, paged", /Resident added: Filler/.test(await po.locator("main").innerText()) && (await po.getByText(/Page 1 of/).count()) === 1);
+  check("the Residents filter lists residents being added, paged", /Resident added: Filler/.test(await po.locator("main").innerText()) && (await po.getByRole("link", { name: /Older/ }).count()) >= 1);
   await pm.goto(`${APP}/o/${slug}/activity`);
   check("a manager cannot read the activity log (404)", (await pm.getByText(/could not find that page/i).count()) === 1 || (await pm.getByText("Who did what").count()) === 0);
 
@@ -176,13 +177,13 @@ try {
   for (let i = 0; i < 5; i++) {
     await pa.goto(`${APP}/login`);
     await pa.getByLabel("Login ID or phone number").fill(target);
-    await pa.getByLabel("Password").fill(`bad-${i}`);
+    await pa.getByLabel("Password", { exact: true }).fill(`bad-${i}`);
     await pa.getByRole("button", { name: "Sign in" }).click();
     await pa.getByText("Wrong login ID or password").waitFor();
   }
   await pa.goto(`${APP}/login`);
   await pa.getByLabel("Login ID or phone number").fill(target);
-  await pa.getByLabel("Password").fill(password);
+  await pa.getByLabel("Password", { exact: true }).fill(password);
   await pa.getByRole("button", { name: "Sign in" }).click();
   await pa.getByText(/Too many wrong attempts/).waitFor();
   check("the attacker's address is locked out, even with the right password", true);

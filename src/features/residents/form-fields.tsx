@@ -1,4 +1,4 @@
-import { Field, Select } from "@/components/ui";
+import { Field, PhoneField, Select } from "@/components/ui";
 import { fieldOptions, type FieldDef } from "./custom-fields";
 
 export type ResidentDefaults = {
@@ -24,13 +24,13 @@ export function ResidentFields({ types, defaults = {}, today }: { types: Residen
         </Select>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Phone" name="phone" inputMode="tel" defaultValue={defaults.phone ?? ""} />
-        <Field label="Alternate phone" name="altPhone" inputMode="tel" defaultValue={defaults.altPhone ?? ""} />
+        <PhoneField label="Phone" name="phone" optional defaultValue={defaults.phone ?? ""} />
+        <PhoneField label="Alternate phone" name="altPhone" optional defaultValue={defaults.altPhone ?? ""} />
         <Field label="Joining date" name="joinDate" type="date" required defaultValue={defaults.joinDate ?? today} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Guardian / emergency contact name" name="guardianName" defaultValue={defaults.guardianName ?? ""} />
-        <Field label="Guardian / emergency phone" name="guardianPhone" inputMode="tel" defaultValue={defaults.guardianPhone ?? ""} />
+        <PhoneField label="Guardian / emergency phone" name="guardianPhone" optional defaultValue={defaults.guardianPhone ?? ""} />
       </div>
       <Field label="Home address" name="address" defaultValue={defaults.address ?? ""} />
       <Field label="Notes" name="notes" defaultValue={defaults.notes ?? ""} />

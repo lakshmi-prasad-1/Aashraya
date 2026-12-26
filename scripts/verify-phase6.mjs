@@ -12,7 +12,7 @@ let browser;
 async function loginInBrowser(page, loginId) {
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(loginId);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/\/o\//);
 }
@@ -237,6 +237,7 @@ try {
   await page1.goto(`${APP}/o/${slug1}/residents/${resRow.id}`);
   await assertNoOverflow(page1, "/o/[slug]/residents/[id] (with ID docs + proof)");
 
+  await page1.getByText("ID documents", { exact: true }).first().click(); // collapsed by default
   const docForm = page1.locator("form", { has: page1.getByRole("button", { name: "Upload document" }) });
   await docForm.locator('input[name="file"]').setInputFiles({
     name: "aadhaar.pdf",
@@ -246,6 +247,7 @@ try {
   await docForm.getByRole("button", { name: "Upload document" }).click();
   await page1.getByText("Document uploaded").waitFor();
   await page1.reload();
+  await page1.getByText("ID documents", { exact: true }).first().click(); // collapsed again after a reload
   await page1.getByText("aadhaar.pdf").waitFor();
   check("Resident ID document uploaded via UI", true);
 

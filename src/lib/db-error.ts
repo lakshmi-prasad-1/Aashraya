@@ -14,8 +14,10 @@ export function dbError(e: { code?: string; message?: string }): string {
     case "22023":
       // Our own rule messages are written for people. Raw constraint messages are not.
       return msg && !/violates|constraint|violating/i.test(msg) ? msg : "That value isn't allowed.";
-    case "22P02":
     case "22007":
+    case "22008":
+      return "That date is not valid";
+    case "22P02":
       return "One of the values is not in the right format.";
     default:
       return "Something went wrong. Please try again.";

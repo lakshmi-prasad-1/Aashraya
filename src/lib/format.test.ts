@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTimestamp, monthBounds, parseDay, parseMonth, timeAgo } from "./format";
+import { currencySymbol, formatMoney, formatMonth, formatTimestamp, monthBounds, parseDay, parseMonth, timeAgo } from "./format";
 
 describe("timeAgo", () => {
   const now = Date.parse("2027-03-10T12:00:00Z");
@@ -54,5 +54,33 @@ describe("timestamps are shown in the organization's time zone", () => {
   it("handles empty and invalid values", () => {
     expect(formatTimestamp(null)).toBe("");
     expect(formatTimestamp("not a date")).toBe("");
+  });
+});
+
+describe("formatMonth", () => {
+  it("writes a month as Dec 2026", () => {
+    expect(formatMonth("2026-12")).toBe("Dec 2026");
+    expect(formatMonth("2026-12-01")).toBe("Dec 2026");
+    expect(formatMonth("2027-01-31")).toBe("Jan 2027");
+    expect(formatMonth("2027-09")).toBe("Sep 2027");
+  });
+  it("returns anything invalid unchanged", () => {
+    expect(formatMonth("2026-13")).toBe("2026-13");
+    expect(formatMonth("2026-00")).toBe("2026-00");
+    expect(formatMonth("December")).toBe("December");
+    expect(formatMonth("")).toBe("");
+  });
+});
+
+describe("currency", () => {
+  it("formats in the organization's currency", () => {
+    expect(formatMoney(150000, "INR")).toBe("₹1,50,000");
+    expect(formatMoney(150000, "USD")).toBe("$150,000");
+    expect(formatMoney(1250.5, "USD")).toBe("$1,250.50");
+    expect(formatMoney(5, "NOTACODE")).toBe("NOTACODE 5");
+  });
+  it("gives a symbol for labels", () => {
+    expect(currencySymbol("INR")).toBe("₹");
+    expect(currencySymbol("USD")).toBe("$");
   });
 });

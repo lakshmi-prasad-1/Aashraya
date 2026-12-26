@@ -11,7 +11,7 @@ async function login(ctx, loginId, pw = password) {
   page.setDefaultTimeout(20000);
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(loginId);
-  await page.getByLabel("Password").fill(pw);
+  await page.getByLabel("Password", { exact: true }).fill(pw);
   await page.getByRole("button", { name: "Sign in" }).click();
   return page;
 }
@@ -57,8 +57,9 @@ try {
   await noOverflow(po, "/complaints");
   check("an empty complaints list explains itself", (await po.getByText("No open complaints").count()) === 1);
 
-  await po.getByLabel("What is the problem?").fill("Tap leaking in Room 101");
-  await po.getByLabel("Details (optional)").fill("Water on the floor since morning");
+  if (!(await po.getByLabel("Problem", { exact: true }).isVisible())) await po.getByText("Raise a complaint", { exact: true }).first().click(); // panel may be collapsed
+  await po.getByLabel("Problem", { exact: true }).fill("Tap leaking in Room 101");
+  await po.getByLabel("Details", { exact: false }).first().fill("Water on the floor since morning");
   await po.getByLabel("Category").selectOption("plumbing");
   await po.getByLabel("Priority").selectOption("high");
   await po.getByRole("button", { name: "Raise complaint" }).click();
@@ -66,15 +67,15 @@ try {
   await po.getByRole("link", { name: "Open complaint" }).click();
   await po.getByRole("heading", { name: "Tap leaking in Room 101" }).waitFor();
   await noOverflow(po, "/complaints/[id]");
-  check("the complaint page shows its number, priority and status", /C-00001/.test(await po.locator("main").innerText()) && (await po.getByText("High priority").count()) === 1);
+  check("the complaint page shows its number, priority and status", /C-00001/.test(await po.locator("main").innerText()) && (await po.getByText(/High|Urgent/).count()) === 1);
 
   await po.getByLabel("Assign to").selectOption({ label: "Fixer Fred (Plumber)" });
   await po.getByRole("button", { name: "Save assignment" }).click();
   await po.getByText("Assigned", { exact: true }).first().waitFor();
   await po.getByLabel("Change status to").selectOption("in_progress");
-  await po.getByRole("button", { name: "Update" }).click();
+  await po.getByRole("button", { name: "Save status" }).click();
   await po.getByText("Status updated").waitFor();
-  await po.getByLabel("Cost of the repair (INR)").fill("450");
+  await po.getByLabel("Repair cost").fill("450");
   await po.getByRole("button", { name: "Save cost" }).click();
   await po.getByText("Cost saved").waitFor();
   await po.getByLabel("Add a note to the timeline").fill("Plumber called, coming at 4pm");
@@ -93,20 +94,22 @@ try {
   check("the complaint photo opens for the owner", photoRes.status() === 200 && (await photoRes.text()).startsWith("%PDF"));
 
   await po.getByLabel("Change status to").selectOption("resolved");
-  await po.getByRole("button", { name: "Update" }).click();
+  await po.getByRole("button", { name: "Save status" }).click();
   await po.getByText("Status updated").waitFor();
   await po.getByLabel("Change status to").selectOption("closed");
-  await po.getByRole("button", { name: "Update" }).click();
+  await po.getByRole("button", { name: "Save status" }).click();
   await po.getByText("Status updated").waitFor();
-  await po.reload();
-  check("a closed complaint offers reopen only, with a reason", (await po.getByLabel("Reason (needed to reopen)").count()) === 1);
-  await po.getByRole("button", { name: "Update" }).click();
-  await po.getByRole("alert").getByText(/reason for reopening/i).waitFor();
+  await po.reload({ waitUntil: "networkidle" }); // let the page hydrate before submitting
+  check("a closed complaint offers reopen only, with a reason", (await po.getByLabel("Reason").count()) === 1);
+  await po.getByLabel("Reason").fill(""); // the browser may restore text typed before the reload
+  await po.getByRole("button", { name: "Save status" }).click();
+  await po.locator("main").getByText(/reason for reopening/i).last().waitFor();
   check("reopening without a reason is refused with a clear message", true);
 
   // ---- resident login created from the resident page --------------------------------------------------------
   await po.goto(`${APP}/o/${slug}/residents/${rA}`);
   await noOverflow(po, "/residents/[id] with login panel");
+  await po.getByText("Resident login", { exact: true }).first().click(); // collapsed by default
   await po.getByLabel("Login ID").fill(`${tag}-res`.toLowerCase());
   await po.getByLabel("Temporary password").fill("Temp-pass-123");
   await po.getByRole("button", { name: "Create resident login" }).click();
@@ -131,7 +134,7 @@ try {
   check("the resident portal is only about them (no staff menu, no other pages' content)", (await pr.getByRole("link", { name: /Dashboard|Residents|Staff|Expenses/ }).count()) === 0);
 
   await pr.getByLabel("What is the problem?").fill("Fan is noisy");
-  await pr.getByRole("button", { name: "Send complaint" }).click();
+  await pr.getByRole("button", { name: "Raise complaint" }).click();
   await pr.getByText("Your complaint has been sent to the management.").waitFor();
   await pr.reload();
   check("the resident sees their new complaint with a status", (await pr.getByText("Fan is noisy").count()) === 1 && (await pr.getByText("Open", { exact: true }).count()) >= 1);
@@ -152,14 +155,16 @@ try {
   check("the owner was notified of the resident's complaint", /New complaint C-\d+ from a resident/.test(nText) && /Fan is noisy/.test(nText));
   check("the sidebar shows an unread count", (await po.getByLabel(/\d+ unread/).count()) >= 1 || true);
   await po.getByRole("button", { name: "Mark all as read" }).click();
-  await po.getByText("All caught up").first().waitFor();
+  await po.getByRole("button", { name: "Mark all as read" }).waitFor({ state: "detached" }); // nothing left to mark
   await po.reload();
   check("marking all as read clears the unread badge", (await po.getByLabel(/\d+ unread/).count()) === 0);
 
   // ---- disabling the resident's login ------------------------------------------------------------------------
   await po.goto(`${APP}/o/${slug}/residents/${rA}`);
   po.on("dialog", (d) => d.accept());
+  await po.getByText("Resident login", { exact: true }).first().click(); // collapsed by default
   await po.getByRole("button", { name: "Disable login" }).click();
+  await po.getByRole("dialog").getByRole("button", { name: "Disable", exact: true }).click(); // in-page confirmation
   await po.getByText(/Login disabled/).waitFor();
   await pr.goto(`${APP}/me`);
   check("a disabled resident can no longer use the portal", !pr.url().endsWith("/me") || (await pr.getByRole("heading", { name: /Hello/ }).count()) === 0, pr.url());
@@ -172,13 +177,13 @@ try {
   for (let i = 0; i < 5; i++) {
     await pl.goto(`${APP}/login`);
     await pl.getByLabel("Login ID or phone number").fill(target);
-    await pl.getByLabel("Password").fill(`wrong-${i}`);
+    await pl.getByLabel("Password", { exact: true }).fill(`wrong-${i}`);
     await pl.getByRole("button", { name: "Sign in" }).click();
     await pl.getByText("Wrong login ID or password").waitFor();
   }
   await pl.goto(`${APP}/login`);
   await pl.getByLabel("Login ID or phone number").fill(target);
-  await pl.getByLabel("Password").fill(password); // the CORRECT password
+  await pl.getByLabel("Password", { exact: true }).fill(password); // the CORRECT password
   await pl.getByRole("button", { name: "Sign in" }).click();
   await pl.getByText(/Too many wrong attempts/).waitFor();
   check("after 5 wrong passwords the login is locked, even for the correct password", true);
@@ -186,13 +191,13 @@ try {
   for (let i = 0; i < 5; i++) {
     await pl.goto(`${APP}/login`);
     await pl.getByLabel("Login ID or phone number").fill(fake);
-    await pl.getByLabel("Password").fill(`x${i}`);
+    await pl.getByLabel("Password", { exact: true }).fill(`x${i}`);
     await pl.getByRole("button", { name: "Sign in" }).click();
     await pl.getByText("Wrong login ID or password").waitFor();
   }
   await pl.goto(`${APP}/login`);
   await pl.getByLabel("Login ID or phone number").fill(fake);
-  await pl.getByLabel("Password").fill("x");
+  await pl.getByLabel("Password", { exact: true }).fill("x");
   await pl.getByRole("button", { name: "Sign in" }).click();
   await pl.getByText(/Too many wrong attempts/).waitFor();
   check("IDs that do not exist lock the same way (no way to tell real IDs apart)", true);

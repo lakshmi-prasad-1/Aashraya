@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/db-error";
 import { todayIn } from "@/lib/format";
+import { uuid } from "@/lib/validation";
 import { analyzeImport, digitsOf, MAX_IMPORT_BYTES, type ImportAnalysis } from "./import";
 
 export type ImportPreview = {
@@ -17,8 +17,6 @@ export type ImportPreview = {
   rows: { row: number; label: string; bed: string; typeName: string; errors: string[]; warnings: string[] }[];
 };
 export type ImportState = { error?: string; success?: string; preview?: ImportPreview } | undefined;
-
-const uuid = z.string().uuid();
 
 function toPreview(a: ImportAnalysis): ImportPreview {
   return {
@@ -40,6 +38,9 @@ async function load(formData: FormData) {
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file" } as const;
   if (file.size > MAX_IMPORT_BYTES) return { error: "The file is too large (limit 1 MB)." } as const;
+  const text = await file.text();
+  // a file that is not UTF-8 decodes with U+FFFD in place of the characters it could not read
+  if (text.includes("\uFFFD")) return { error: "This file is not UTF-8. In Excel choose Save As > CSV UTF-8." } as const;
 
   const supabase = await createClient();
   const { data: building } = await supabase.from("buildings").select("id, organization_id").eq("id", buildingId.data).is("archived_at", null).maybeSingle();
@@ -53,7 +54,7 @@ async function load(formData: FormData) {
   ]);
   if (!(types.data ?? []).some((t) => t.id === defaultType.data)) return { error: "That resident type is not available." } as const;
 
-  const analysis = analyzeImport(await file.text(), {
+  const analysis = analyzeImport(text, {
     today: todayIn(org?.timezone ?? "Asia/Kolkata"),
     types: (types.data ?? []).map((t) => ({ id: t.id, name: t.name, includes_stay: t.includes_stay })),
     defaultTypeId: defaultType.data,
@@ -95,7 +96,7 @@ export async function commitResidentImport(_prev: ImportState, formData: FormDat
     if (failed) {
       // the database counts valid rows only; show the row number as it is in the user's file
       const fileRow = valid[Number(failed[1]) - 1]?.row ?? failed[1];
-      return { error: `Nothing was imported. Row ${fileRow}: ${/violates|constraint/i.test(failed[2]) ? "the values are not allowed" : failed[2]}` };
+      return { error: `Nothing was imported. Row ${fileRow}: ${dbError({ code: error.code, message: failed[2] })}` };
     }
     return { error: `Nothing was imported. ${dbError(error)}` };
   }

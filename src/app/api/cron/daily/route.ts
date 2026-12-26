@@ -14,10 +14,15 @@ function authorized(request: Request) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Daily job (scheduled by Vercel Cron or a GitHub Action): sends each person their overdue-fees summary. Safe to run twice. */
+/** Daily job (scheduled by Vercel Cron or a GitHub Action): sends each person their overdue-fees summary, adds the next period of fees that extend themselves, then clears old
+ *  login lock-out rows and read notifications. Safe to run twice. */
 export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { data, error } = await createAdminClient().rpc("generate_overdue_notifications");
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("generate_overdue_notifications");
   if (error) return NextResponse.json({ ok: false }, { status: 500 });
-  return NextResponse.json({ ok: true, notificationsSent: data });
+  // fees set to extend themselves get their next period before it starts
+  const extended = await admin.rpc("extend_fee_dues");
+  const pruned = await admin.rpc("prune_housekeeping");
+  return NextResponse.json({ ok: true, notificationsSent: data, duesAdded: extended.error ? null : extended.data, pruned: pruned.error ? null : pruned.data });
 }

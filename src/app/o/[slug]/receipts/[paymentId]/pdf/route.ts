@@ -2,15 +2,16 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTimestamp } from "@/lib/format";
+import { formatDate, formatTimestamp, localeForCurrency } from "@/lib/format";
 import { loadReceipt } from "@/features/fees/receipt-data";
 import { buildReceiptPdf } from "@/lib/pdf/receipt";
 
 export const dynamic = "force-dynamic";
 
 const METHOD: Record<string, string> = { cash: "Cash", upi: "UPI", bank_transfer: "Bank transfer", card: "Card", cheque: "Cheque", other: "Other" };
-// Standard PDF fonts have no rupee sign, so receipts print "Rs."
-const money = (n: number) => `Rs. ${new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
+// Standard PDF fonts only cover basic Latin, so the currency prints as text: "Rs." for rupees, the currency code for others.
+const moneyIn = (currency: string) => (n: number) =>
+  `${currency === "INR" ? "Rs." : currency} ${new Intl.NumberFormat(localeForCurrency(currency), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; paymentId: string }> }) {
   const { slug, paymentId } = await params;
@@ -22,6 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const r = await loadReceipt(supabase, org.id, paymentId);
   if (!r) notFound();
   const p = r.payment;
+  const money = moneyIn(org.currency);
 
   const lines = r.lines.map((l) => ({ label: l.label, amountText: money(l.amount) }));
   if (r.advance > 0) lines.push({ label: "Advance (kept as credit)", amountText: money(r.advance) });

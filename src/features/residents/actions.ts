@@ -9,11 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { dbError } from "@/lib/db-error";
 import { saveAttachment } from "@/lib/storage/attachments";
 import { validateUploadedFile } from "@/lib/storage/validation";
+import { isoDate, uuid } from "@/lib/validation";
 import type { FormState } from "@/app/login/actions";
 import { parseCustomFields, type FieldDef } from "./custom-fields";
 
-const uuid = z.string().uuid();
-const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date").refine((d) => !Number.isNaN(Date.parse(d)), "Enter a valid date");
 const optional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 const phone = z
   .string().trim().max(20).optional()
@@ -29,7 +28,7 @@ const detailsSchema = z.object({
   guardianPhone: phone,
   address: optional(300),
   notes: optional(500),
-  joinDate: date,
+  joinDate: isoDate,
 });
 
 function readDetails(formData: FormData) {
@@ -124,7 +123,7 @@ export async function updateResident(_prev: FormState, formData: FormData): Prom
 export async function checkInResident(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
   const slug = String(formData.get("slug"));
-  const parsed = z.object({ residentId: uuid, bedId: uuid, date }).safeParse({
+  const parsed = z.object({ residentId: uuid, bedId: uuid, date: isoDate }).safeParse({
     residentId: formData.get("residentId"), bedId: formData.get("bedId"), date: formData.get("date"),
   });
   if (!parsed.success) return { error: "Choose a bed and a date" };
@@ -139,7 +138,7 @@ export async function checkInResident(_prev: FormState, formData: FormData): Pro
 export async function transferResident(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
   const slug = String(formData.get("slug"));
-  const parsed = z.object({ residentId: uuid, bedId: uuid, date }).safeParse({
+  const parsed = z.object({ residentId: uuid, bedId: uuid, date: isoDate }).safeParse({
     residentId: formData.get("residentId"), bedId: formData.get("bedId"), date: formData.get("date"),
   });
   if (!parsed.success) return { error: "Choose the new bed and the move date" };
@@ -164,7 +163,7 @@ export async function reviewBedChangeRequest(_prev: FormState, formData: FormDat
     status: formData.get("status"),
     managerNote: formData.get("managerNote") ?? "",
   });
-  if (!parsed.success) return { error: "Invalid room-change review." };
+  if (!parsed.success) return { error: "Invalid room change review." };
 
   const supabase = await createClient();
   const { data: org } = await supabase.from("organizations").select("id").eq("slug", parsed.data.slug).maybeSingle();
@@ -186,14 +185,14 @@ export async function reviewBedChangeRequest(_prev: FormState, formData: FormDat
 
   revalidatePath(`/o/${parsed.data.slug}/requests`);
   revalidatePath("/me");
-  return { success: `Room-change request ${parsed.data.status}.` };
+  return { success: `Room change request ${parsed.data.status}.` };
 }
 
 export async function checkOutResident(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireUser();
   const slug = String(formData.get("slug"));
   const parsed = z
-    .object({ residentId: uuid, date, waive: z.boolean(), reason: z.string().trim().max(300) })
+    .object({ residentId: uuid, date: isoDate, waive: z.boolean(), reason: z.string().trim().max(300) })
     .safeParse({
       residentId: formData.get("residentId"), date: formData.get("date"),
       waive: formData.get("waive") === "on", reason: String(formData.get("reason") ?? ""),

@@ -1,9 +1,28 @@
-/** Money values come back from Postgres numeric as strings or numbers; format them for display (Indian grouping). */
+/** How numbers are grouped for each currency (lakh grouping for rupees, thousands for the rest). Unknown currencies use plain English. */
+const LOCALE_BY_CURRENCY: Record<string, string> = {
+  INR: "en-IN", USD: "en-US", GBP: "en-GB", EUR: "en-IE", AED: "en-AE", SGD: "en-SG", AUD: "en-AU", CAD: "en-CA", NPR: "en-NP", LKR: "en-LK", BDT: "en-BD",
+};
+export const localeForCurrency = (currency: string) => LOCALE_BY_CURRENCY[currency] ?? "en";
+
+/** The symbol for a currency code ("INR" -> "₹"), for labels. Falls back to the code. */
+export function currencySymbol(currency = "INR"): string {
+  try {
+    return new Intl.NumberFormat(localeForCurrency(currency), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
+/** Money values come back from Postgres numeric as strings or numbers; format them for display in the organization's currency. */
 export function formatMoney(value: number | string | null | undefined, currency = "INR"): string {
   const n = Number(value ?? 0);
-  // Whole amounts read better without ".00" (Rs 5,000); amounts with paise keep both digits (Rs 5,000.50).
+  // Whole amounts read better without ".00" (5,000); amounts with decimals keep both digits (5,000.50).
   const digits = Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2;
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(n);
+  try {
+    return new Intl.NumberFormat(localeForCurrency(currency), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(n);
+  } catch {
+    return `${currency} ${n.toFixed(digits)}`; // not a valid currency code
+  }
 }
 
 export function formatDate(value: string | null | undefined): string {
@@ -48,6 +67,15 @@ export function dueStatus(
   if (out <= 0) return "paid";
   if (due.due_date && due.due_date < today) return "overdue";
   return Number(due.paid ?? 0) > 0 ? "partial" : "pending";
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12" or "2026-12-01" -> "Dec 2026". Anything that is not a real year and month is returned unchanged. */
+export function formatMonth(value: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])(?:-\d{2})?$/.exec(value ?? "");
+  if (!match) return value;
+  return `${MONTH_NAMES[Number(match[2]) - 1]} ${match[1]}`;
 }
 
 /** First and last day (YYYY-MM-DD) of a month given as YYYY-MM. */
