@@ -100,14 +100,10 @@ export async function archiveBuilding(_prev: FormState, formData: FormData): Pro
   const id = uuid.safeParse(formData.get("buildingId"));
   if (!id.success) return { error: "Invalid building" };
 
-  const { data, error } = await supabase
-    .from("buildings")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", id.data)
-    .is("archived_at", null)
-    .select("id");
-  if (error) return { error: dbError(error) };
-  if (!data?.length) return { error: "Not found, or you don't have permission." };
+  // One database call archives the beds, rooms, areas, floors and the building together, or none of them. It refuses
+  // while residents are still staying there, so a building can never be removed from under people who live in it.
+  const { error } = await supabase.rpc("archive_building", { p_building: id.data });
+  if (error) return { error: error.code === "23503" ? "This building is already archived." : dbError(error) };
   revalidatePath(`/o/${slug}`, "layout");
   redirect(`/o/${slug}`);
 }

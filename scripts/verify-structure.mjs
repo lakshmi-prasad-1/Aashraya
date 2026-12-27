@@ -17,9 +17,9 @@ try {
   const cOwnerB = await signIn(ownerB);
 
   // catalogue seeded for new organizations
-  const { data: cats } = await cOwner.from("catalog_items").select("id, kind").eq("organization_id", orgA);
+  const { data: cats } = await cOwner.from("catalog_items").select("id, kind, name, bed_limit").eq("organization_id", orgA);
   check("default room categories and area types are seeded", (cats ?? []).some((c) => c.kind === "room_category") && (cats ?? []).some((c) => c.kind === "area_type"));
-  const category = cats.find((c) => c.kind === "room_category").id;
+  const category = cats.find((c) => c.kind === "room_category" && c.name === "Four sharing").id;
 
   // UNEVEN layout: floor 1 has 2 rooms (3 and 1 beds), floor 2 has 1 room with 5 beds, floor 3 is empty
   const layout = {
@@ -76,6 +76,33 @@ try {
   // duplicate bed label in a room
   const dupBed = await cOwner.from("beds").insert({ organization_id: orgA, building_id: b1, room_id: room101.id, label: "a" });
   check("duplicate bed name in the same room is rejected (case-insensitive)", dupBed.error?.code === "23505", dupBed.error?.code);
+
+  // a room type limits the beds: Single 1, Double 2, Triple 3, Four 4, Dormitory any number
+  const type = (name) => cats.find((c) => c.name === name).id;
+  check("each room type knows its number of beds", ["Single sharing", "Double sharing", "Triple sharing", "Four sharing", "Dormitory"].map((n) => cats.find((c) => c.name === n)?.bed_limit ?? "any").join() === "1,2,3,4,any");
+  const tooMany = await cOwner.rpc("create_building_with_layout", { p_org: orgA, p_name: "Too Full", p_code: "", p_address: "", p_layout: { floors: [{ label: "G", rooms: [{ label: "1", category_id: type("Double sharing"), beds: ["A", "B", "C"] }] }] } });
+  check("a double sharing room with 3 beds is refused, and nothing is created", tooMany.error?.code === "23514" && /only 2 beds/.test(tooMany.error.message) && (await admin.from("buildings").select("id").eq("organization_id", orgA).eq("name", "Too Full")).data.length === 0, tooMany.error?.message);
+  const limits = await cOwner.rpc("create_building_with_layout", { p_org: orgA, p_name: "Limits", p_code: "", p_address: "", p_layout: { floors: [{ label: "G", rooms: [
+    { label: "D", category_id: type("Double sharing"), beds: ["A", "B"] }, { label: "N", beds: ["A", "B", "C"] }, { label: "H", category_id: type("Double sharing"), beds: ["A"] }, { label: "DORM", category_id: type("Dormitory"), beds: ["A", "B", "C", "D", "E", "F"] }] }] } });
+  check("rooms at or under their limit, and a dormitory with many beds, are fine", !limits.error, limits.error?.message);
+  const lr = Object.fromEntries((await admin.from("rooms").select("id, label").eq("building_id", limits.data)).data.map((r) => [r.label, r.id]));
+  const addBed = (room, label) => cOwner.from("beds").insert({ organization_id: orgA, building_id: limits.data, room_id: lr[room], label }).select("id").single();
+  const third = await addBed("D", "C");
+  check("a third bed cannot be added to a double sharing room", third.error?.code === "23514", third.error?.message);
+  const race = await Promise.all([addBed("H", "B"), addBed("H", "C")]);
+  check("two people adding the last bed at the same moment: only one succeeds", race.filter((r) => !r.error).length === 1);
+  const setType = (room, name) => cOwner.from("rooms").update({ category_id: name ? type(name) : null }).eq("id", lr[room]);
+  const small = await setType("N", "Double sharing");
+  check("a room with 3 beds cannot become double sharing", small.error?.code === "23514" && /Remove 1 bed first/.test(small.error.message), small.error?.message);
+  check("...but can become triple sharing", !(await setType("N", "Triple sharing")).error);
+  await setType("D", "Triple sharing");
+  const extra = await addBed("D", "C");
+  check("after choosing a bigger type the bed can be added", !extra.error, extra.error?.message);
+  await cOwner.from("beds").update({ archived_at: new Date().toISOString() }).eq("id", extra.data.id);
+  check("after removing a bed the smaller type fits again", !(await setType("D", "Double sharing")).error);
+  const back = await admin.from("beds").update({ archived_at: null }).eq("id", extra.data.id);
+  check("a removed bed cannot come back into a full room", back.error?.code === "23514", back.error?.message);
+  check("renaming a bed in a full room still works", !(await cOwner.from("beds").update({ label: "Z" }).eq("room_id", lr.D).eq("label", "A")).error);
 
   // archive guards
   const floors = (await cOwner.from("floors").select("id, label").eq("building_id", b1)).data;

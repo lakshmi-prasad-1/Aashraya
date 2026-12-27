@@ -1,6 +1,7 @@
 // Phase 7 browser check: dashboard page, reports page and CSV downloads (scoping, formula safety, permissions, phone width).
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-reports-ui.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -147,6 +148,7 @@ try {
   check("staff cannot download receipts (404)", (await ctxS.request.get(`${APP}/o/${slug}/receipts/${payA.id}/pdf`)).status() === 404);
   const sPage = await ctxS.newPage();
   await sPage.goto(`${APP}/o/${slug}/dashboard`);
+  await sPage.waitForURL((u) => !u.pathname.endsWith("/dashboard"), { timeout: 15000 }).catch(() => {}); // the redirect is sent inside the stream
   check("staff are sent away from the dashboard", !sPage.url().endsWith("/dashboard"), sPage.url());
 
   // ---- signed-out ------------------------------------------------------------------------------------------------

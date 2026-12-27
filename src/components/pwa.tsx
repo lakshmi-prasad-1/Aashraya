@@ -104,7 +104,7 @@ export function PwaHelper() {
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-zinc-900">Install Aashraya</p>
               {installEvent ? (
-                <p className="mt-0.5 text-sm leading-5 text-zinc-600">Add it to your home screen. It opens full screen, like any other app.</p>
+                <p className="mt-0.5 text-sm leading-5 text-zinc-600">Add it to your home screen.</p>
               ) : (
                 <p className="mt-0.5 text-sm leading-5 text-zinc-600">
                   Tap <span className="font-semibold">Share</span> <Icon name="upload" className="inline h-4 w-4 align-[-3px]" /> in Safari, then <span className="font-semibold">Add to Home Screen</span>.

@@ -7,6 +7,8 @@ import { formatTimestamp } from "@/lib/format";
 import { addCustomField, addResidentType, updateOrganization, archiveCustomField, archiveResidentAnnouncement, archiveResidentType, publishResidentAnnouncement, saveResidentPortalPermissions } from "@/features/settings/actions";
 import { FIELD_TYPE_LABEL, fieldOptions, type FieldDef, type FieldType } from "@/features/residents/custom-fields";
 import { RESIDENT_PORTAL_FIELDS, RESIDENT_PORTAL_SECTIONS } from "@/features/residents/portal-fields";
+import { LogoSettings } from "@/features/branding/logo-settings";
+import { logoSrc } from "@/lib/branding/logo-url";
 
 export const metadata = { title: "Settings" };
 
@@ -22,7 +24,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const supabase = await createClient();
 
   const [orgRow, types, fields, portalPermissions, announcements] = await Promise.all([
-    supabase.from("organizations").select("name, city, currency, timezone, address, phone, upi_id, receipt_note").eq("id", org.id).single(),
+    supabase.from("organizations").select("name, city, currency, timezone, address, phone, receipt_note").eq("id", org.id).single(),
     supabase.from("resident_types").select("id, name, includes_stay, includes_food").eq("organization_id", org.id).is("archived_at", null).order("sort_order"),
     supabase.from("custom_field_definitions").select("id, key, label, field_type, options, required").eq("organization_id", org.id).eq("entity", "resident").is("archived_at", null).order("sort_order"),
     supabase.from("resident_portal_permissions").select("field_key, visible, editable").eq("organization_id", org.id),
@@ -40,19 +42,24 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <div className="space-y-6">
       <Card>
+        <h2 className={h2}>Logo</h2>
+        <p className={hint}>Shown in the menu and on receipts.</p>
+        <LogoSettings slug={slug} kind="org" currentSrc={logoSrc("org", org.id, org.logo_updated_at)} what="organization" />
+      </Card>
+
+      <Card>
         <h2 className={h2}>Organization</h2>
-        <p className={hint}>Currency and time zone decide how amounts are shown and what today is for due dates. <a className="font-medium text-blue-700 underline" href={`/o/${slug}/billing`}>How rent is billed is set under Billing rules.</a></p>
+        <p className={hint}><a className="font-medium text-blue-700 underline" href={`/o/${slug}/billing`}>Billing rules</a> · <a className="font-medium text-blue-700 underline" href={`/o/${slug}/payment-methods`}>Payment methods (UPI, QR, bank)</a></p>
         <ActionForm action={updateOrganization} hidden={{ slug }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Name" name="name" defaultValue={orgRow.data?.name ?? org.name} required />
             <Field label="City" name="city" optional defaultValue={orgRow.data?.city ?? ""} />
-            <Field label="Currency" name="currency" list="currency-codes" defaultValue={orgRow.data?.currency ?? org.currency} required hint="3-letter code, for example INR, USD, AED." />
+            <Field label="Currency" name="currency" list="currency-codes" defaultValue={orgRow.data?.currency ?? org.currency} required hint="e.g. INR" />
             <Field label="Time zone" name="timezone" list="time-zones" defaultValue={orgRow.data?.timezone ?? org.timezone} required hint="For example Asia/Kolkata." />
           </div>
           <div className="grid gap-3 border-t border-zinc-100 pt-3 sm:grid-cols-2">
             <Field label="Address on receipts" name="address" optional defaultValue={orgRow.data?.address ?? ""} />
             <Field label="Phone on receipts" name="phone" type="tel" optional defaultValue={orgRow.data?.phone ?? ""} />
-            <Field label="UPI ID to receive rent" name="upiId" optional defaultValue={orgRow.data?.upi_id ?? ""} placeholder="name@bank" hint="Printed on receipts so residents know where to pay." />
             <label className="block text-sm">
               <span className="mb-2 flex flex-wrap items-baseline gap-x-1.5 font-medium text-zinc-700">Note at the bottom of receipts <span className="text-xs font-normal text-zinc-500">(optional)</span></span>
               <textarea name="receiptNote" rows={3} maxLength={300} defaultValue={orgRow.data?.receipt_note ?? ""} className={textarea} />
@@ -66,7 +73,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <Card>
         <h2 className={h2}>Resident types</h2>
-        <p className={hint}>Types decide whether a resident gets a bed, food, or both.</p>
         <ul className="divide-y divide-zinc-100">
           {(types.data ?? []).map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
@@ -90,9 +96,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <Card>
         <h2 className={h2}>Resident fields</h2>
-        <p className={hint}>
-          Name, phone, guardian and address are always there. Add anything else you need to keep, such as company, course, blood group or ID number.
-        </p>
         <ul className="divide-y divide-zinc-100">
           {(fields.data ?? []).length === 0 ? <li className="py-2 text-sm text-zinc-600">No extra fields yet.</li> : null}
           {((fields.data ?? []) as FieldDef[]).map((f) => (
@@ -119,7 +122,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           <label className="block text-sm">
             <span className="mb-2 flex flex-wrap items-baseline gap-x-1.5 font-medium text-zinc-700">Options <span className="text-xs font-normal text-zinc-500">(optional)</span></span>
             <textarea name="options" rows={3} className={textarea} aria-describedby="options-hint" />
-            <span id="options-hint" className="mt-2 block text-xs text-zinc-600">Only for Choose from a list. One option per line.</span>
+            <span id="options-hint" className="mt-2 block text-xs text-zinc-600">One option per line</span>
           </label>
           <SubmitButton>Add field</SubmitButton>
         </ActionForm>
@@ -127,7 +130,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <Card>
         <h2 className={h2}>Resident login visibility</h2>
-        <p className={hint}>Choose what residents can see and edit in their login.</p>
         <ActionForm action={saveResidentPortalPermissions} hidden={{ slug }} className="space-y-5">
           <div>
             <h3 className="mb-2 text-sm font-medium text-zinc-900">Profile fields</h3>
@@ -206,7 +208,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
 
       <Card>
         <h2 className={h2}>Notices</h2>
-        <p className={hint}>Notices show in the resident login while the Notices section is visible.</p>
         <ul className="divide-y divide-zinc-100">
           {(announcements.data ?? []).length === 0 ? <li className="py-2 text-sm text-zinc-600">No active notices.</li> : null}
           {(announcements.data ?? []).map((announcement) => (

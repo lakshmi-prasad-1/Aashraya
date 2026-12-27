@@ -4,13 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/kit";
 import { ACTIVE_STATUS_TONE, toneOf } from "@/lib/status";
 import { Icon } from "@/components/icons";
+import { IdentityBanner } from "@/components/identity-banner";
 import { formatTimestamp } from "@/lib/format";
 import { CreateOrganizationForm } from "./create-organization-form";
 
 export const metadata = { title: "Organizations" };
 
 export default async function L0Home() {
-  await requirePlatformAdmin();
+  const admin = await requirePlatformAdmin();
   const supabase = await createClient();
   const { data: orgs, error } = await supabase
     .from("organizations")
@@ -20,7 +21,8 @@ export default async function L0Home() {
 
   return (
     <>
-      <PageHeader title="Organizations" subtitle="Every PG on the platform. Add one, then give its owner a login." />
+      <IdentityBanner organization="Aashraya" person={admin.fullName} role="Platform admin" />
+      <PageHeader title="Organizations" />
 
       <section aria-label="Organizations" className="mb-10">
         {error ? (
@@ -46,13 +48,12 @@ export default async function L0Home() {
             ))}
           </ul>
         ) : (
-          <EmptyState icon="building" title="No organizations yet">Add the first one below. You set up its owner login at the same time.</EmptyState>
+          <EmptyState icon="building" title="No organizations yet" />
         )}
       </section>
 
       <Card>
         <h2 className="font-display text-xl font-medium text-zinc-900">Add an organization and its first owner</h2>
-        <p className="mb-5 mt-1 text-sm text-zinc-600">The owner chooses their own password the first time they sign in.</p>
         <CreateOrganizationForm />
       </Card>
     </>

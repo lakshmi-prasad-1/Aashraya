@@ -101,9 +101,7 @@ export default async function ComplaintsPage({ params, searchParams }: { params:
       </form>
 
       {complaints.length === 0 ? (
-        <EmptyState icon="tool" title={view === "active" ? "No open complaints" : "Nothing here"}>
-          {view === "active" ? "Complaints raised by you or your residents show here." : "Try another tab."}
-        </EmptyState>
+        <EmptyState icon="tool" title={view === "active" ? "No open complaints" : "Nothing here"} />
       ) : (
         <TableCard>
           <table className="w-full text-left text-sm">

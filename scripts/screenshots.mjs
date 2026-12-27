@@ -1,6 +1,7 @@
 // Takes screenshots of the main screens (desktop + phone) using the demo organization.
 // Usage: APP_URL=http://localhost:3000 OUT=<folder> node scripts/screenshots.mjs [only-name ...]
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import fs from "node:fs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3000";

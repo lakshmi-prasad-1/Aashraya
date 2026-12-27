@@ -55,14 +55,14 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
         }
       />
 
-      <SectionTitle hint="What this owner has agreed to. Nothing is charged here; the notice and the bed limit are what the owner sees.">Plan</SectionTitle>
+      <SectionTitle>Plan</SectionTitle>
       <Card>
         <ActionForm action={updateOrganizationPlan} hidden={{ orgId: org.id }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <Select label="Plan" name="plan" defaultValue={org.plan}>
               {PLANS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
-            <Field label="Plan ends on" name="planUntil" type="date" optional defaultValue={org.plan_until ?? ""} hint="The owner sees a notice in the last 7 days and after it ends. Empty means no end date." />
+            <Field label="Plan ends on" name="planUntil" type="date" optional defaultValue={org.plan_until ?? ""} />
             <Field label="Bed limit" name="bedLimit" inputMode="numeric" optional defaultValue={org.bed_limit != null ? String(org.bed_limit) : ""}
               hint={`Empty means no limit. This organization has ${bedsRes.count ?? 0} beds now.`} />
           </div>
@@ -70,7 +70,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
         </ActionForm>
       </Card>
 
-      <SectionTitle hint="Everyone who can sign in to this organization.">Logins ({members?.length ?? 0})</SectionTitle>
+      <SectionTitle>Logins ({members?.length ?? 0})</SectionTitle>
       <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
         {(members ?? []).map((m) => {
           const p = one(m.profiles);

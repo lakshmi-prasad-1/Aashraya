@@ -69,10 +69,8 @@ export default async function ExpensesPage({
   const totalsFromDb = canReports && buildingFilter !== "org";
 
   const supabase = await createClient();
-  const [categoriesRes, buildingsRes, expensesRes, recurringRes, summaryRes] = await Promise.all([
-    supabase.from("expense_categories").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("sort_order").order("name"),
-    supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
-    (() => {
+  // Promise.resolve sends the query once and lets both the list and the bills below wait on it.
+  const expensesLoad = Promise.resolve((() => {
       let query = supabase
         .from("expenses")
         .select("id, title, vendor, amount, expense_date, method, reference, building_id, category_id, voided_at, void_reason, expense_categories(name)", { count: "exact" })
@@ -87,15 +85,27 @@ export default async function ExpensesPage({
       if (categoryFilter) query = query.eq("category_id", categoryFilter);
       if (term) query = query.or(`title.ilike.%${term}%,vendor.ilike.%${term}%`);
       return query;
-    })(),
+    })());
+  // The attached bills need only the expense ids, so they are read as soon as the list is back, not after everything beside it.
+  const loadBills = async () => {
+    const ids = ((await expensesLoad).data ?? []).map((e) => e.id);
+    if (ids.length === 0) return [];
+    const { data } = await supabase.from("attachments").select("id, entity_id, file_name").eq("organization_id", org.id).eq("entity_type", "expense").in("entity_id", ids).is("archived_at", null);
+    return data ?? [];
+  };
+  const [categoriesRes, buildingsRes, expensesRes, recurringRes, summaryRes, bills] = await Promise.all([
+    supabase.from("expense_categories").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("sort_order").order("name"),
+    supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
+    expensesLoad,
     supabase.from("recurring_expenses").select("id, title, amount, building_id, day_of_month, every_months, active, expense_categories(name)").eq("organization_id", org.id).order("day_of_month").order("title"),
     totalsFromDb
-      ? supabase.rpc("dashboard_summary", { p_org: org.id, p_building: (buildingFilter || null) as string, p_from: start, p_to: end, p_today: today })
+      ? supabase.rpc("spending_summary", { p_org: org.id, p_building: (buildingFilter || null) as string, p_from: start, p_to: end })
       : Promise.resolve(null),
+    loadBills(),
   ]);
 
   if (expensesRes.error) console.error("expenses list failed", expensesRes.error);
-  if (summaryRes?.error) console.error("dashboard_summary failed on expenses", summaryRes.error);
+  if (summaryRes?.error) console.error("spending_summary failed on expenses", summaryRes.error);
 
   const categories = categoriesRes.data ?? [];
   const buildings = buildingsRes.data ?? [];
@@ -106,17 +116,7 @@ export default async function ExpensesPage({
   const buildingName = new Map(buildings.map((b) => [b.id, b.name]));
   const totals = summaryRes?.data ? (summaryRes.data as unknown as SpendingSummary) : null;
 
-  const expenseIds = expenses.map((e) => e.id);
-  const billsRes = expenseIds.length > 0
-    ? await supabase
-        .from("attachments")
-        .select("id, entity_id, file_name")
-        .eq("organization_id", org.id)
-        .eq("entity_type", "expense")
-        .in("entity_id", expenseIds)
-        .is("archived_at", null)
-    : { data: [] };
-  const billByExpense = new Map((billsRes.data ?? []).map((a) => [a.entity_id, a]));
+  const billByExpense = new Map(bills.map((a) => [a.entity_id, a]));
 
   const pageHref = (nextPage: number) => {
     const qs = new URLSearchParams({ month });
@@ -131,7 +131,7 @@ export default async function ExpensesPage({
 
   return (
     <>
-      <PageHeader title="Expenses" subtitle={`Bills and monthly costs for ${monthName}`} />
+      <PageHeader title="Expenses" subtitle={monthName} />
 
       <Card className="mb-6">
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr_1.2fr_auto] lg:items-end">
@@ -210,7 +210,7 @@ export default async function ExpensesPage({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Note" name="note" optional />
-                <FileField label="Bill or receipt (optional)" name="bill" />
+                <FileField label="Bill (optional)" name="bill" />
               </div>
               <SubmitButton pendingText="Saving…">Record expense</SubmitButton>
             </ActionForm>
@@ -218,13 +218,11 @@ export default async function ExpensesPage({
         </>
       ) : null}
 
-      <SectionTitle hint="Expenses cannot be edited. Void a mistake with a reason and add the correct one.">{`Expenses in ${monthName}`}</SectionTitle>
+      <SectionTitle>{`Expenses in ${monthName}`}</SectionTitle>
       {expensesRes.error ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load expenses. Please refresh.</p>
       ) : expenses.length === 0 ? (
-        <EmptyState icon="receipt" title={filtered ? "No expenses match" : `No expenses in ${monthName}`}>
-          {filtered ? "Try a different category or search, or clear the filters." : "Expenses you add will be listed here."}
-        </EmptyState>
+        <EmptyState icon="receipt" title={filtered ? "No expenses match" : `No expenses in ${monthName}`} />
       ) : (
         <>
           <TableCard>
@@ -292,7 +290,7 @@ export default async function ExpensesPage({
       )}
 
       {/* ---------------- Recurring expenses ---------------- */}
-      <SectionTitle hint="Fixed monthly bills such as rent, internet and cleaning. Add them once, then create each month's entries in one tap.">Monthly costs</SectionTitle>
+      <SectionTitle>Monthly costs</SectionTitle>
       <Card>
         {canManage && recurring.some((r) => r.active) ? (
           <ActionForm action={createMonthlyRecurring} hidden={{ slug, orgId: org.id, month }} className="mb-3 flex flex-wrap items-center gap-2">
@@ -338,9 +336,9 @@ export default async function ExpensesPage({
               <Field label="Amount" name="amount" inputMode="decimal" required />
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Day of the month" name="dayOfMonth" type="number" min={1} max={31} defaultValue={1} required hint="31 means the last day in short months." />
-              <Field label="Repeats every (months)" name="everyMonths" type="number" min={1} max={24} defaultValue={1} hint="1 = monthly, 3 = quarterly, 12 = yearly." />
-              <Field label="Starting from" name="startMonth" type="month" defaultValue={month} hint="The first month it applies to." />
+              <Field label="Day of the month" name="dayOfMonth" type="number" min={1} max={31} defaultValue={1} required  />
+              <Field label="Repeats every (months)" name="everyMonths" type="number" min={1} max={24} defaultValue={1} hint="1 = monthly, 12 = yearly" />
+              <Field label="Starting from" name="startMonth" type="month" defaultValue={month} />
               <Select label="Paid by" name="method" defaultValue="bank_transfer">
                 {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>

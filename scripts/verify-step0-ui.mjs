@@ -1,6 +1,7 @@
 // Verifies L0 console, Team page, Settings forms, and 390px phone-width layout across every screen.
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-step0-ui.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeUser, password, signIn, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";

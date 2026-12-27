@@ -74,4 +74,9 @@ for (const a of attachments) {
   const { error } = await admin.storage.from("attachments").upload(a.storage_path, fs.readFileSync(file), { contentType: a.mime_type, upsert: true });
   if (error) console.error(`  could not upload ${a.storage_path}: ${error.message}`); else uploaded++;
 }
+const qrDir = path.join(dir, "payment-qr"); // not there in older backups
+for (const f of fs.existsSync(qrDir) ? fs.readdirSync(qrDir) : []) {
+  const { error } = await admin.storage.from("payment-qr").upload(f, fs.readFileSync(path.join(qrDir, f)), { contentType: "image/jpeg", upsert: true });
+  if (error) console.error(`  could not upload QR picture ${f}: ${error.message}`);
+}
 console.log(`Restore complete. ${uploaded}/${attachments.length} files uploaded.`);

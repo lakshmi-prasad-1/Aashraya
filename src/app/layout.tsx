@@ -19,7 +19,8 @@ export const viewport: Viewport = { themeColor: "#1d382b", width: "device-width"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} h-full`}>
+    // browser extensions add their own attributes to <html> before React starts; this ignores that on this one tag only
+    <html lang="en" className={`${inter.variable} h-full`} suppressHydrationWarning>
       <body className="min-h-full font-sans text-zinc-900">
         {children}
         <PwaHelper />

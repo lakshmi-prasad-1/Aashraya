@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { assignFee, recordPayment } from "@/features/fees/actions";
+import { assignFee, correctFeeCycle, recordPayment } from "@/features/fees/actions";
 import { ActionForm, Field, FormMessage, PendingProvider, Select, SubmitButton, useActionForm } from "@/components/ui";
 import { FileField } from "@/components/file-input";
 import { formatDate, formatMoney } from "@/lib/format";
-import { BillingPreview, CycleFields, TermsFields } from "@/features/billing/billing-fields";
-import { describeCycle, describeRule, type RuleTerms } from "@/features/billing/cycle";
+import { BillingPreview, TermsFields } from "@/features/billing/billing-fields";
+import { FeeAmountFields, HowCharged, planRhythm } from "@/features/billing/fee-amount-fields";
+import { describeCycle, describeRule, feeMeaning, type RuleTerms } from "@/features/billing/cycle";
 
 export type OpenDue = { due_id: string; label: string; due_date: string; outstanding: number };
 export type PlanOption = { id: string; name: string; amount: number; cycle_mode: string; cycle_unit: string | null; cycle_every: number | null; service: string };
@@ -55,7 +56,7 @@ export function RecordPaymentForm({
       </div>
       {openDues.length > 0 ? (
         <details className="text-sm">
-          <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-zinc-700">Choose which dues this pays (otherwise the oldest are paid first)</summary>
+          <summary className="inline-flex min-h-10 cursor-pointer items-center font-medium text-zinc-700">Pay for (default: oldest first)</summary>
           <div className="mt-1 space-y-1">
             {openDues.map((d) => (
               <label key={d.due_id} className="flex min-h-10 items-center gap-2">
@@ -66,7 +67,7 @@ export function RecordPaymentForm({
           </div>
         </details>
       ) : (
-        <p className="text-sm text-zinc-600">Nothing is due right now. Any amount you record is kept as paid in advance{credit > 0 ? ` (on top of ${formatMoney(credit, currency)})` : ""}.</p>
+        <p className="text-sm text-zinc-600">No pending fees. This will be kept as advance{credit > 0 ? ` (on top of ${formatMoney(credit, currency)})` : ""}.</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton pendingText="Recording…">Record payment</SubmitButton>
@@ -87,26 +88,23 @@ export function AssignFeeForm({
   const [planId, setPlanId] = useState("");
   const [customize, setCustomize] = useState(false);
   const plan = plans.find((p) => p.id === planId);
-  const planCycle = (p: PlanOption) => (p.cycle_mode === "rule" ? null : p.cycle_mode === "once" ? "one time" : describeCycle(p.cycle_unit, p.cycle_every));
-  const followText = plan && planCycle(plan) ? `As in the plan (${planCycle(plan)})` : `As the billing rule (${describeCycle(rule.cycle_unit, rule.cycle_every)})`;
   const where = ruleSource === "building" ? "this building's own rule" : ruleSource === "organization" ? "the organization's rule" : "the standard rule";
 
   return (
     <ActionForm action={assignFee} hidden={{ slug, residentId }} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Fee plan" name="planId" value={planId} onChange={(e) => setPlanId(e.target.value)}>
           <option value="">Custom (no plan)</option>
           {plans.map((p) => (
-            <option key={p.id} value={p.id}>{p.name} · {formatMoney(p.amount, currency)}{planCycle(p) ? ` · ${planCycle(p)}` : ""}</option>
+            <option key={p.id} value={p.id}>{p.name} · {formatMoney(p.amount, currency)} {planRhythm(p, rule)}</option>
           ))}
         </Select>
         <Field label="Name" optional={Boolean(planId)} name="label" required={!planId} placeholder={plan?.name ?? "e.g. Hostel fee"} />
-        <Field label="Amount" hint={planId ? "Leave empty to use the plan amount." : undefined} name="amount" inputMode="decimal" required={!planId} placeholder={plan ? String(plan.amount) : ""} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
-        <CycleFields allowRule followText={followText} defaultCycle="rule" />
+      <FeeAmountFields key={plan?.id ?? "custom"} amountName="amount" plan={plan} rule={rule} currency={currency} onFormReset={() => setPlanId("")} />
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Starts on" name="startDate" type="date" defaultValue={today} required />
-        <Field label="Periods to add now" name="terms" type="number" min={1} max={60} optional placeholder={String(rule.initial_terms)} hint={`Empty = ${rule.initial_terms}.`} />
+        <Field label="Bills to add now" name="terms" type="number" min={1} max={60} optional placeholder={String(rule.initial_terms)} hint={`Empty = ${rule.initial_terms}.`} />
       </div>
       <p className="text-sm text-zinc-600">Deadline and periods follow {where}: {describeRule(rule)}</p>
       <label className="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-700">
@@ -116,6 +114,24 @@ export function AssignFeeForm({
       {customize ? <TermsFields defaults={rule} showTerms={false} /> : null}
       <BillingPreview slug={slug} buildingId={buildingId} mode="fee" defaultStart={today} currency={currency} planId={planId || null} />
       <SubmitButton pendingText="Adding…">Add fee</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export type FeeToCorrect = { id: string; label: string; amount: number; cycle_unit: string | null; cycle_every: number | null };
+
+/** For a fee saved with the wrong rhythm, for example a total that was saved as "every month". */
+export function CorrectFeeForm({ slug, fee, currency }: { slug: string; fee: FeeToCorrect; currency: string }) {
+  const [how, setHow] = useState("");
+  const [other, setOther] = useState({ unit: "month", every: "2" });
+  const [unit, every] = how === "other" ? [other.unit, other.every] : how.split(":");
+  const ready = how === "once" || (Boolean(unit) && Number(every) > 0);
+  return (
+    <ActionForm action={correctFeeCycle} hidden={{ slug, assignmentId: fee.id }} className="space-y-3">
+      <p className="text-sm text-zinc-700">Now: {formatMoney(fee.amount, currency)} {describeCycle(fee.cycle_unit, fee.cycle_every)}. Use this when it was saved wrongly. Payments stay as they are.</p>
+      <div className="grid gap-3 sm:grid-cols-2"><HowCharged label="Should be" value={how} onChange={setHow} other={other} onOther={setOther} /></div>
+      {ready ? <p role="status" className="rounded-lg bg-zinc-50 px-3.5 py-3 text-sm font-medium text-zinc-800">{feeMeaning(fee.amount, how === "once" ? null : { unit, every: Number(every) }, (n) => formatMoney(n, currency))}</p> : null}
+      <SubmitButton>Correct this fee</SubmitButton>
     </ActionForm>
   );
 }

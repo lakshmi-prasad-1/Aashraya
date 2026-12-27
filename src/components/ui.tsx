@@ -191,6 +191,8 @@ type SmallButtonProps = {
   /** Asks first. Passed to window.confirm unchanged, or shown in a ConfirmDialog when `dialog` is set. */
   confirm?: string;
   danger?: boolean;
+  /** The main action of a card: filled instead of outlined. */
+  primary?: boolean;
   /** Shown next to the spinner while saving. Defaults to the button's own label. */
   pendingText?: string;
   /** Use the in-page ConfirmDialog instead of window.confirm. */
@@ -202,7 +204,7 @@ type SmallButtonProps = {
 };
 
 /** Small secondary button; with `confirm` it asks before submitting. */
-export function SmallButton({ children, confirm, danger, pendingText, dialog, dialogTitle, dialogConfirmLabel }: SmallButtonProps) {
+export function SmallButton({ children, confirm, danger, primary, pendingText, dialog, dialogTitle, dialogConfirmLabel }: SmallButtonProps) {
   const pending = usePending();
   const ref = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
@@ -225,7 +227,7 @@ export function SmallButton({ children, confirm, danger, pendingText, dialog, di
           }
         }}
         className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-70 ${
-          danger ? "border-red-200 bg-white text-red-700 hover:bg-red-50" : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50"
+          primary ? "border-blue-700 bg-blue-700 text-white hover:bg-blue-800" : danger ? "border-red-200 bg-white text-red-700 hover:bg-red-50" : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50"
         }`}
       >
         {pending ? <><Spinner className="h-3.5 w-3.5" />{pendingText ?? children}</> : children}

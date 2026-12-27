@@ -2,6 +2,7 @@
 // custom terms, per-building differences, and the organization's currency.
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-billing-ui.mjs   (uses a temporary organization)
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -67,6 +68,7 @@ try {
     const form = page.locator("form", { has: page.getByRole("button", { name: "Add fee" }) });
     await form.locator('input[name="label"]').fill(label);
     await form.locator('input[name="amount"]').fill(String(amount));
+    await form.getByLabel("How is it charged?").selectOption("month:1");
     await form.locator('input[name="startDate"]').fill(start);
     return form;
   }
@@ -74,29 +76,29 @@ try {
   check("the assign-fee form describes the rule that applies (no NaN or undefined)", !/NaN|undefined/.test(await page.locator("main").innerText()) && (await page.locator("main").innerText()).includes("follow the organization's rule"));
   await page.getByText("(part period)").first().waitFor();
   await form.getByRole("button", { name: "Add fee" }).click();
-  await page.getByText("Fee assigned and dues created").waitFor();
+  await page.getByText("Fee added").waitFor();
   const dA = (await admin.from("fee_dues").select("period_start, period_end, due_date, amount, label").eq("resident_id", rA).order("period_start")).data;
   check("Alpha (organization rule): part first period charged by days, due on the day they joined", dA.length === 1 && dA[0].due_date === "2027-01-17" && Number(dA[0].amount) === 1500 && dA[0].period_end === "2027-01-31", JSON.stringify(dA));
 
   form = await addFee(rB, "Rent", 3100, "2027-01-17");
   await form.getByRole("button", { name: "Add fee" }).click();
-  await page.getByText("Fee assigned and dues created").waitFor();
+  await page.getByText("Fee added").waitFor();
   const dB = (await admin.from("fee_dues").select("period_start, period_end, due_date, amount").eq("resident_id", rB).order("period_start")).data;
   check("Bravo (own rule): periods start on the joining date, due 2 days before", dB.length === 1 && dB[0].period_start === "2027-01-17" && dB[0].due_date === "2027-01-15" && Number(dB[0].amount) === 3100, JSON.stringify(dB));
 
   // ---- one fee with its own terms: every 2 weeks, due 3 days after the period ends --------------------------------------------------
   form = await addFee(rA, "Laundry", 400, "2027-03-01");
-  await form.locator('select[name="cycle"]').selectOption("every");
+  await form.locator('select[name="howCharged"]').selectOption("other");
   await form.locator('input[name="cycleEvery"]').fill("2");
   await form.locator('select[name="cycleUnit"]').selectOption("week");
   await form.getByLabel("Use different billing terms for this fee only").check();
   await form.locator('select[name="dueMode"]').selectOption("offset");
   await form.getByLabel("Counted from").selectOption("period_end");
   await form.locator('input[name="dueOffsetDays"]').fill("3");
-  await form.getByLabel("Periods to add now").fill("3");
+  await form.getByLabel("Bills to add now").fill("3");
   await page.getByText("17 Mar 2027").first().waitFor();                // period end 14 Mar + 3 days: shown in the preview
   await form.getByRole("button", { name: "Add fee" }).click();
-  await page.getByText("Fee assigned and dues created").waitFor();
+  await page.getByText("Fee added").waitFor();
   const dL = (await admin.from("fee_dues").select("period_start, period_end, due_date").eq("resident_id", rA).like("label", "Laundry%").order("period_start")).data;
   check("a fee with its own terms: three fortnightly periods, due 3 days after each ends",
     JSON.stringify(dL) === JSON.stringify([

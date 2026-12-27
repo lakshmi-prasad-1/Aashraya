@@ -3,6 +3,7 @@
 // Uses a temporary organization that is deleted at the end.
 // Usage (production build running):  APP_URL=http://localhost:3100 npm run verify:pwa
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -86,11 +87,15 @@ try {
   await page.goto(`${APP}/o/${slug}/settings`);
   await page.getByLabel("Address on receipts").fill("12 MG Road, Bengaluru");
   await page.getByLabel("Phone on receipts").fill("080 1234 5678");
-  await page.getByLabel("UPI ID to receive rent").fill("alphapg@okbank");
+
   await page.getByLabel(/Note at the bottom of receipts/).fill("Rent is due by the 5th. Thank you!");
   await page.getByRole("button", { name: "Save organization" }).click();
   await page.getByText("Organization settings saved").waitFor();
   check("PG details are saved", true);
+  // the UPI ID on receipts is the first payment method the building's residents see
+  const addUpi = async (upi) => { await page.goto(`${APP}/o/${slug}/payment-methods`); await page.getByRole("button", { name: "Add payment method, All buildings" }).click(); const d = page.getByRole("dialog"); await d.getByLabel("Name residents see").fill("UPI"); await d.getByRole("textbox", { name: "UPI ID" }).fill(upi); await d.getByRole("button", { name: "Save" }).click(); };
+  await addUpi("alphapg@okbank");
+  await page.getByText("Saved. Residents see it now.").waitFor();
   const payId = (await admin.from("payments").select("id").eq("organization_id", org).limit(1).single()).data.id;
   await page.goto(`${APP}/o/${slug}/receipts/${payId}`);
   const receipt = (await page.textContent("article")) ?? "";
@@ -98,10 +103,8 @@ try {
   const pdfRes = await ctx.request.get(`${APP}/o/${slug}/receipts/${payId}/pdf`);
   const pdfBytes = Buffer.from(await pdfRes.body());
   check("the receipt PDF still downloads (with the crest embedded)", pdfRes.ok() && pdfBytes.subarray(0, 4).toString() === "%PDF" && pdfBytes.length > 8000, `${pdfBytes.length} bytes`);
-  await page.goto(`${APP}/o/${slug}/settings`);
-  await page.getByLabel("UPI ID to receive rent").fill("not a upi id");
-  await page.getByRole("button", { name: "Save organization" }).click();
-  check("a wrong UPI ID is refused with a clear message", await page.getByText("UPI ID looks like name@bank").waitFor().then(() => true, () => false));
+  await addUpi("not a upi id");
+  check("a wrong UPI ID is refused with a clear message", await page.getByText("A UPI ID looks like name@bank").waitFor().then(() => true, () => false));
 
   // ---- notice and exit
   await page.goto(`${APP}/o/${slug}/residents/${r2}`);

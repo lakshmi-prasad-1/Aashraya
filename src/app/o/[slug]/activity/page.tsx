@@ -11,9 +11,10 @@ const PAGE = 50;
 // Only entries we can describe in plain words are listed. Side effects of another entry (a payment already shows its
 // allocations, a fee its generated dues) are left out so the log stays readable.
 const GROUPS: Record<string, { label: string; tables: string[] }> = {
-  money: { label: "Money", tables: ["payments", "fee_adjustments", "deposit_transactions", "resident_fee_assignments"] },
+  money: { label: "Money", tables: ["payments", "fee_adjustments", "payment_submissions", "payment_accounts", "deposit_transactions", "resident_fee_assignments"] },
   people: { label: "Residents", tables: ["residents", "stays"] },
   staff: { label: "Staff and expenses", tables: ["staff", "staff_pay_rates", "salary_payments", "staff_advances", "expenses", "recurring_expenses"] },
+  food: { label: "Food menu", tables: ["mess_slots", "mess_changes"] },
   access: { label: "Team and access", tables: ["org_members", "building_access"] },
   files: { label: "Files", tables: ["attachments"] },
 };
@@ -63,6 +64,18 @@ export default async function ActivityPage({ params, searchParams }: { params: P
         if (r.action === "INSERT") return { text: `Payment ${n.receipt_no} of ${money(n.amount)} recorded from ${person}`, tone: "neutral", link: `/receipts/${r.row_id}` };
         if (n.reversed_at && !o.reversed_at) return { text: `Payment ${n.receipt_no} of ${money(n.amount)} reversed (${n.reverse_reason}) for ${person}`, tone: "bad", link: `/receipts/${r.row_id}` };
         return { text: `Payment ${n.receipt_no} updated`, tone: "neutral" };
+      case "payment_submissions": {
+        const what = `${money(n.amount)} from ${person} (UTR ${n.utr})`;
+        if (r.action === "INSERT") return { text: `Payment sent for checking: ${what}`, tone: "neutral", link: "/payments" };
+        if (n.status === "approved") return { text: `Payment approved: ${what}`, tone: "neutral", link: `/receipts/${n.payment_id}` };
+        if (n.status === "rejected") return { text: `Payment rejected: ${what}. ${n.reject_reason}`, tone: "bad" };
+        return { text: n.status === "withdrawn" ? `Payment taken back by the resident: ${what}` : `Payment waiting: ${what}`, tone: "neutral" };
+      }
+      case "payment_accounts": {
+        const what = r.action === "INSERT" ? "added" : n.archived_at && !o.archived_at ? "removed" : n.enabled !== o.enabled ? (n.enabled ? "turned on" : "turned off") : "changed";
+        const now = n.upi_id ?? n.phone ?? n.account_number, was = o.upi_id ?? o.phone ?? o.account_number;
+        return { text: `Payment method ${what}: ${n.label}${now ? ` (${was && was !== now ? `${was} to ` : ""}${now})` : ""}`, tone: "neutral", link: "/payment-methods" };
+      }
       case "fee_adjustments": return { text: `${String(n.kind)[0].toUpperCase()}${String(n.kind).slice(1)} of ${money(n.amount)} on ${person}'s fee (${n.reason})`, tone: "neutral" };
       case "deposit_transactions": return { text: `Deposit ${n.kind}: ${money(n.amount)} for ${person}`, tone: "neutral" };
       case "resident_fee_assignments": return { text: `${r.action === "INSERT" ? "Fee assigned" : "Fee plan changed"}: ${n.label ?? "fee"} for ${person}`, tone: "neutral" };
@@ -86,6 +99,15 @@ export default async function ActivityPage({ params, searchParams }: { params: P
         return { text: n.voided_at && !o.voided_at ? `Expense voided: ${n.title} ${money(n.amount)} (${n.void_reason ?? "no reason"})` : `Expense updated: ${n.title}`, tone: n.voided_at ? "bad" : "neutral" };
       case "recurring_expenses": return { text: `Recurring expense ${r.action === "INSERT" ? "set up" : "changed"}: ${n.title}`, tone: "neutral" };
       case "attachments": return { text: `File ${r.action === "INSERT" ? "uploaded" : n.archived_at ? "removed" : "updated"}: ${n.label ?? ""} ${n.file_name ? `(${n.file_name})` : ""}`, tone: "neutral" };
+      case "mess_slots": {
+        const name = String(n.name ?? o.name);
+        return { text: r.action === "INSERT" ? `Meal added to the food menu: ${name}` : r.action === "DELETE" ? `Meal removed from the food menu: ${name}` : `Meal name or time changed: ${name}`, tone: "neutral" };
+      }
+      case "mess_changes": {
+        const c = r.action === "DELETE" ? o : n;
+        const what = c.closed ? "a meal is not served" : c.items ? `food changed to ${String(c.items).slice(0, 80)}` : c.starts_at ? "meal time changed" : "note added";
+        return { text: `${formatDate(String(c.on_date ?? ""))}: ${what}${r.action === "DELETE" ? " (undone)" : ""}`, tone: "neutral" };
+      }
       default: return { text: `${r.table_name} ${r.action.toLowerCase()}`, tone: "neutral" };
     }
   }
@@ -101,7 +123,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title="Activity" subtitle="Who did what, and when. Cannot be edited." />
+      <PageHeader title="Activity" />
       <nav aria-label="Filter activity" className="mb-4 flex flex-wrap gap-2">
         {[["", "Everything"], ...Object.entries(GROUPS).map(([k, v]) => [k, v.label])].map(([k, label]) => (
           <Link key={k} href={href(k)} aria-current={group === k ? "true" : undefined}
@@ -111,9 +133,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
       {error ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load the activity log. Please refresh.</p>
       ) : rows.length === 0 ? (
-        <EmptyState icon="info" title={page > 1 ? "No older activity" : "No activity yet"}>
-          {page > 1 ? "You have reached the end of the log." : "Payments, resident changes and access changes will be listed here."}
-        </EmptyState>
+        <EmptyState icon="info" title={page > 1 ? "No older activity" : "No activity yet"} />
       ) : (
         <TableCard>
           <table className="w-full text-left text-sm">

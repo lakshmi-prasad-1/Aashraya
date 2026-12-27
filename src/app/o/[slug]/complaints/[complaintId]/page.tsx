@@ -13,18 +13,21 @@ export const metadata = { title: "Complaint" };
 export default async function ComplaintPage({ params }: { params: Promise<{ slug: string; complaintId: string }> }) {
   const { slug, complaintId } = await params;
   if (!z.string().uuid().safeParse(complaintId).success) notFound();
-  const { org, can } = await getOrgContext(slug);
-  if (!(await can("complaints.manage"))) notFound();
   const supabase = await createClient();
-
-  const { data: c } = await supabase.from("complaints").select("*").eq("id", complaintId).eq("organization_id", org.id).maybeSingle();
-  if (!c) notFound();
+  // The complaint is read while the organization loads (they do not depend on each other). One from another organization is not found.
+  const [{ org, can }, complaintRes] = await Promise.all([getOrgContext(slug), supabase.from("complaints").select("*").eq("id", complaintId).maybeSingle()]);
+  if (!(await can("complaints.manage"))) notFound();
+  const c = complaintRes.data;
+  if (!c || c.organization_id !== org.id) notFound();
 
   const [events, building, resident, staff, photos] = await Promise.all([
     supabase.from("complaint_events").select("*").eq("complaint_id", c.id).order("id"),
     supabase.from("buildings").select("name").eq("id", c.building_id).single(),
     c.resident_id ? supabase.from("residents").select("id, full_name, code, phone").eq("id", c.resident_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("staff").select("id, full_name, job_title, status").eq("organization_id", org.id).eq("status", "active").order("full_name"),
+    // the active staff to choose from, plus whoever is assigned now (they may have left since): one read, not two
+    c.assigned_staff_id
+      ? supabase.from("staff").select("id, full_name, job_title, status").eq("organization_id", org.id).or(`status.eq.active,id.eq.${c.assigned_staff_id}`).order("full_name")
+      : supabase.from("staff").select("id, full_name, job_title, status").eq("organization_id", org.id).eq("status", "active").order("full_name"),
     supabase.from("attachments").select("id, file_name").eq("organization_id", org.id).eq("entity_type", "complaint").eq("entity_id", c.id).is("archived_at", null),
   ]);
   const evs = events.data ?? [];
@@ -32,10 +35,6 @@ export default async function ComplaintPage({ params }: { params: Promise<{ slug
   const actors = actorIds.length ? (await supabase.from("profiles").select("id, full_name").in("id", actorIds)).data ?? [] : [];
   const actorName = new Map(actors.map((a) => [a.id, a.full_name]));
   const staffName = new Map((staff.data ?? []).map((s) => [s.id, s.full_name]));
-  if (c.assigned_staff_id && !staffName.has(c.assigned_staff_id)) {
-    const { data: s } = await supabase.from("staff").select("full_name").eq("id", c.assigned_staff_id).maybeSingle();
-    if (s) staffName.set(c.assigned_staff_id, s.full_name);
-  }
   const cat = CATEGORIES.find(([v]) => v === c.category)?.[1] ?? c.category;
 
   const describe = (e: (typeof evs)[number]) => {
@@ -75,7 +74,7 @@ export default async function ComplaintPage({ params }: { params: Promise<{ slug
           </Card>
 
           <section aria-label="Timeline">
-            <SectionTitle hint="Oldest first. Entries cannot be edited or removed.">Timeline</SectionTitle>
+            <SectionTitle>Timeline</SectionTitle>
             <ol className="relative space-y-4 border-l-2 border-zinc-200 pl-5">
               {evs.map((e) => (
                 <li key={e.id} className="relative">
@@ -92,7 +91,7 @@ export default async function ComplaintPage({ params }: { params: Promise<{ slug
         <div className="space-y-4">
           <Card><SectionTitle>Status</SectionTitle><StatusForm slug={slug} complaintId={c.id} status={c.status} /></Card>
           {c.status !== "resolved" && c.status !== "closed" ? (
-            <Card><SectionTitle>Assignment</SectionTitle><AssignForm slug={slug} complaintId={c.id} staff={(staff.data ?? []).map((s) => ({ id: s.id, full_name: s.full_name, job_title: s.job_title }))} current={c.assigned_staff_id} /></Card>
+            <Card><SectionTitle>Assignment</SectionTitle><AssignForm slug={slug} complaintId={c.id} staff={(staff.data ?? []).filter((s) => s.status === "active").map((s) => ({ id: s.id, full_name: s.full_name, job_title: s.job_title }))} current={c.assigned_staff_id} /></Card>
           ) : null}
           {c.status !== "closed" ? <Card><SectionTitle>Cost</SectionTitle><CostForm slug={slug} complaintId={c.id} current={c.cost} /></Card> : null}
           <Card><CommentForm slug={slug} complaintId={c.id} /></Card>

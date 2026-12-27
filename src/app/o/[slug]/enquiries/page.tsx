@@ -4,11 +4,11 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, todayIn } from "@/lib/format";
 import { whatsappLink } from "@/lib/whatsapp";
-import { createEnquiry, startResidentFromEnquiry, updateEnquiry } from "@/features/growth/actions";
+import { createEnquiry, deleteEnquiry, startResidentFromEnquiry, updateEnquiry } from "@/features/growth/actions";
 import { ENQUIRY_SOURCES, ENQUIRY_SOURCE_LABEL, ENQUIRY_STATUSES, ENQUIRY_STATUS_LABEL } from "@/features/growth/constants";
 import { Badge, Card, EmptyState, PageHeader, StatCard, type Tone } from "@/components/kit";
 import { Disclosure, InlineDisclosure } from "@/components/disclosure";
-import { ActionForm, Field, Select, SubmitButton } from "@/components/ui";
+import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 
 export const metadata = { title: "Enquiries" };
 
@@ -55,7 +55,7 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <PageHeader title="Enquiries" subtitle="People who asked about a bed. Note each one, set a follow-up date, and add them as a resident when they join." />
+      <PageHeader title="Enquiries" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="New" value={n("new")} icon="inbox" />
@@ -74,7 +74,7 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
                 <option value="">Not decided</option>
                 {(buildings.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </Select>
-              <Select label="Where did they hear about you?" name="source" defaultValue="walk_in">
+              <Select label="Source" name="source" defaultValue="walk_in">
                 {ENQUIRY_SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
               <Field label="Follow up on" name="followUpOn" type="date" optional defaultValue={today} />
@@ -97,7 +97,7 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState icon="inbox" title="No enquiries here">When someone asks about a bed, add them above so you remember to call back.</EmptyState>
+        <EmptyState icon="inbox" title="No enquiries" />
       ) : (
         <Card padded={false}>
           <ul className="divide-y divide-zinc-100">
@@ -131,11 +131,14 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
                     {e.resident_id ? (
                       <Link href={`/o/${slug}/residents/${e.resident_id}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-blue-700 underline">Open resident</Link>
                     ) : !closed ? (
+                      <div className="flex flex-wrap gap-2">
+                      <Link href={`/o/${slug}/reservations?enquiry=${e.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-800 hover:bg-zinc-50">Reserve a bed</Link>
                       <form action={startResidentFromEnquiry}>
                         <input type="hidden" name="slug" value={slug} />
                         <input type="hidden" name="enquiryId" value={e.id} />
                         <button type="submit" className="inline-flex min-h-10 items-center rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800">Add as resident</button>
                       </form>
+                      </div>
                     ) : null}
                   </div>
 
@@ -151,7 +154,7 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
                             <Field label="Visit on" name="visitOn" type="date" optional defaultValue={e.visit_on ?? ""} />
                             <Field label="Wants to join on" name="expectedJoinOn" type="date" optional defaultValue={e.expected_join_on ?? ""} />
                             <Field label="Token amount received" name="tokenAmount" inputMode="decimal" optional defaultValue={e.token_amount != null ? String(e.token_amount) : ""}
-                              hint="For your reference. Record the money itself as a payment or deposit when they join." />
+                              />
                             <Field label="If lost: why?" name="lostReason" optional defaultValue={e.lost_reason ?? ""} />
                           </div>
                           <label className="block text-sm">
@@ -161,6 +164,13 @@ export default async function EnquiriesPage({ params, searchParams }: { params: 
                           <SubmitButton pendingText="Saving…">Save</SubmitButton>
                         </ActionForm>
                       </InlineDisclosure>
+                    </div>
+                  ) : null}
+                  {e.status !== "joined" ? (
+                    <div className="mt-1">
+                      <ActionForm action={deleteEnquiry} hidden={{ slug, enquiryId: e.id }}>
+                        <SmallButton danger dialog dialogTitle="Delete enquiry" dialogConfirmLabel="Delete" confirm={`Delete the enquiry from ${e.name}? Use this only for a mistaken entry. To keep the record, mark it as lost instead.`}>Delete</SmallButton>
+                      </ActionForm>
                     </div>
                   ) : null}
                 </li>

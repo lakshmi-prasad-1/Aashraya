@@ -20,6 +20,8 @@ export type ReceiptPdfInput = {
   footerNote?: string | null;
   /** PNG bytes of the Aashraya crest, printed small at the bottom. */
   logoPng?: Uint8Array | null;
+  /** PNG bytes of the organization's (or building's) own logo, printed above the name at the top. */
+  headerLogoPng?: Uint8Array | null;
 };
 
 /** Standard PDF fonts only cover Western characters. Anything else becomes "?" instead of crashing the download. */
@@ -86,6 +88,15 @@ export async function buildReceiptPdf(input: ReceiptPdfInput): Promise<Uint8Arra
     for (const l of lines) { page.drawText(l, { x: M + 140, y, size: 10.5, font: regular, color: black }); y -= 15; }
   };
 
+  if (input.headerLogoPng) {
+    try {
+      const mark = await pdf.embedPng(input.headerLogoPng);
+      const scale = Math.min(150 / mark.width, 58 / mark.height, 1);
+      const w = mark.width * scale, h = mark.height * scale;
+      page.drawImage(mark, { x: (W - w) / 2, y: y - h + 10, width: w, height: h });
+      y -= h + 16;
+    } catch { /* a bad logo file must never stop a receipt */ }
+  }
   center(input.orgName, bold, 17); y -= 18;
   for (const l of wrap(regular, S(regular, input.buildingLine), 10, CW)) { center(l, regular, 10, grey); y -= 13; }
   if (input.contactLine) { center(input.contactLine, regular, 10, grey); y -= 13; }

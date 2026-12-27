@@ -12,13 +12,16 @@ const ICON: Record<string, IconName> = { complaint_new: "tool", complaint_assign
 
 export default async function NotificationsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { org, unread: unreadTotal } = await getOrgContext(slug);
+  const { org, user } = await getOrgContext(slug);
   const supabase = await createClient();
-  const { data, error } = await supabase.from("notifications").select("id, kind, title, body, link, read_at, created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100);
+  const [{ data, error }, unreadRes] = await Promise.all([
+    supabase.from("notifications").select("id, kind, title, body, link, read_at, created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(100),
+    // a separate count, because the unread total can be more than the 100 shown
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("recipient", user.id).is("read_at", null),
+  ]);
   if (error) console.error("notifications failed", error);
   const list = data ?? [];
-  // the unread count from the organization context covers more than the 100 shown
-  const unread = Math.max(unreadTotal, list.filter((n) => !n.read_at).length);
+  const unread = Math.max(unreadRes.count ?? 0, list.filter((n) => !n.read_at).length);
 
   return (
     <>
@@ -30,7 +33,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
       {error ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load notifications. Please refresh.</p>
       ) : list.length === 0 ? (
-        <EmptyState icon="info" title="No notifications">New complaints, new residents and a daily summary of overdue rent show here.</EmptyState>
+        <EmptyState icon="info" title="No notifications" />
       ) : (
         <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-card">
           {list.map((n) => (

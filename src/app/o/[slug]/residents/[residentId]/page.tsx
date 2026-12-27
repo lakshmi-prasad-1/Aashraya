@@ -14,14 +14,25 @@ import { DUE_STATUS_LABEL, DUE_STATUS_TONE } from "@/lib/status";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 import { FileField } from "@/components/file-input";
 import {
-  addResidentDocument, archiveResidentDocument, checkInResident, checkOutResident, reactivateResident, transferResident, updateResident,
+  addResidentDocument, archiveResidentDocument, checkInResident, checkOutResident, deleteResident, reactivateResident, updateResident,
 } from "@/features/residents/actions";
-import { addAdjustment, recordDeposit, renewAssignment, reversePayment } from "@/features/fees/actions";
+import { addAdjustment, recordDeposit, renewAssignment, setFeeAuto, reversePayment } from "@/features/fees/actions";
 import { CustomFieldInputs, ResidentFields } from "@/features/residents/form-fields";
 import type { FieldDef } from "@/features/residents/custom-fields";
-import { AssignFeeForm, RecordPaymentForm } from "./resident-forms";
+import { ResidentPhoto } from "@/features/residents/resident-photo";
+import { Avatar } from "@/components/avatar";
+import { photoSrc } from "@/lib/photos/photo-url";
+import { summarizeFees } from "@/features/portal/fee-summary";
+import { StaySection } from "@/features/bookings/stay-section";
+import { MoveSection } from "@/features/residents/move-section";
+import { ChangeFeeForm } from "@/features/residents/move-forms";
+import { feeLines, moveTitle, type FeeResult } from "@/features/residents/move-text";
+import { InlineDisclosure } from "@/components/disclosure";
+import { AssignFeeForm, CorrectFeeForm, RecordPaymentForm } from "./resident-forms";
 import { ResidentLoginPanel } from "./portal-forms";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+import { WaitingPayments } from "@/features/payments/waiting-notice";
 
 export const metadata = { title: "Resident" };
 
@@ -35,11 +46,15 @@ export default async function ResidentPage({
   const { slug, residentId } = await params;
   const { notice } = await searchParams;
   if (!z.string().uuid().safeParse(residentId).success) notFound();
-  const { org, can } = await getOrgContext(slug);
   const supabase = await createClient();
-
-  const { data: resident } = await supabase.from("residents").select("*").eq("id", residentId).eq("organization_id", org.id).maybeSingle();
-  if (!resident) notFound();
+  // The resident is read while the organization loads (they do not depend on each other). One from another organization is not found.
+  const [{ org, can }, residentRes, movesRes] = await Promise.all([
+    getOrgContext(slug),
+    supabase.from("residents").select("*").eq("id", residentId).maybeSingle(),
+    supabase.from("resident_moves").select("id, kind, from_building_id, to_building_id, from_label, to_label, moved_on, fees, note").eq("resident_id", residentId).order("created_at", { ascending: false }),
+  ]);
+  const resident = residentRes.data;
+  if (!resident || resident.organization_id !== org.id) notFound();
 
   const [canManage, canFeesView, canFeesManage, canPay, canWaive, canReverse] = await Promise.all([
     can("residents.manage"), can("fees.view"), can("fees.manage"), can("payments.record"), can("fees.waive"), can("payments.reverse"),
@@ -47,14 +62,36 @@ export default async function ResidentPage({
   const today = todayIn(org.timezone);
   const active = resident.status === "active";
   const none = Promise.resolve({ data: null });
+  const moves = movesRes.data ?? [];
+  // Someone who came from another building has older bills and beds there. Whoever may see this resident (checked above by
+  // the resident row itself) sees their whole history, also when that other building is not one of theirs.
+  const history = moves.some((m) => m.kind === "building") ? createAdminClient() : supabase;
+
+  // Two reads need an answer from another one (payment proofs need the payment ids, the login needs its profile id). Each
+  // starts as soon as that one answer is back instead of waiting for the whole wave below.
+  const paymentsLoad = canFeesView
+    ? Promise.resolve(history.from("payments").select("id, building_id, receipt_no, amount, method, reference, paid_on, reversed_at, reverse_reason").eq("resident_id", residentId).order("paid_on", { ascending: false }).order("created_at", { ascending: false }))
+    : null;
+  const loadProofs = async () => {
+    const ids = ((await paymentsLoad)?.data ?? []).map((p) => p.id);
+    if (ids.length === 0) return [];
+    const { data } = await supabase.from("attachments").select("id, entity_id, file_name").eq("organization_id", org.id).eq("entity_type", "payment").in("entity_id", ids).is("archived_at", null);
+    return data ?? [];
+  };
+  const loadLoginProfile = async () => {
+    if (!canManage) return null;
+    const { data: link } = await supabase.from("resident_logins").select("profile_id").eq("resident_id", residentId).maybeSingle();
+    if (!link) return null;
+    return (await createAdminClient().from("profiles").select("login_id, status").eq("id", link.profile_id).maybeSingle()).data;
+  };
 
   // One wave for everything that only needs the resident row (details, beds, documents, money, login).
-  const [building, types, defs, staysRes, freeBedsRes, currentBedRes, docsRes, money, loginLinkRes] = await Promise.all([
-    supabase.from("buildings").select("id, name").eq("id", resident.building_id).single(),
+  const [buildings, types, defs, staysRes, freeBedsRes, currentBedRes, docsRes, money, paymentProofs, loginProfile] = await Promise.all([
+    supabase.from("buildings").select("id, name").eq("organization_id", org.id),
     supabase.from("resident_types").select("id, name, includes_stay, includes_food").eq("organization_id", org.id).order("sort_order"),
     supabase.from("custom_field_definitions").select("id, key, label, field_type, options, required").eq("organization_id", org.id).eq("entity", "resident").is("archived_at", null).order("sort_order"),
     // past and present beds with their names (an archived bed is not in bed_directory, so embed from the stay)
-    supabase.from("stays").select("id, bed_id, start_date, end_date, beds(label, rooms(label))").eq("resident_id", residentId).order("start_date", { ascending: false }),
+    history.from("stays").select("id, building_id, bed_id, start_date, end_date, beds(label, rooms(label))").eq("resident_id", residentId).order("start_date", { ascending: false }),
     canManage && active
       ? supabase.from("bed_directory").select("bed_id, floor_label, floor_order, room_label, bed_label")
           .eq("building_id", resident.building_id).eq("bed_status", "active").is("resident_id", null)
@@ -66,19 +103,24 @@ export default async function ResidentPage({
       .order("created_at", { ascending: false }),
     canFeesView
       ? Promise.all([
-          supabase.from("due_balances").select("*").eq("resident_id", residentId).order("due_date"),
-          supabase.from("payments").select("id, receipt_no, amount, method, reference, paid_on, reversed_at, reverse_reason").eq("resident_id", residentId).order("paid_on", { ascending: false }).order("created_at", { ascending: false }),
-          supabase.from("resident_balances").select("outstanding, credit, deposit_balance").eq("resident_id", residentId).single(),
-          supabase.from("resident_fee_assignments").select("id, label, amount, cycle_unit, cycle_every, start_date, status").eq("resident_id", residentId).order("created_at", { ascending: false }),
-          supabase.from("deposit_transactions").select("id, kind, amount, method, txn_date, note").eq("resident_id", residentId).order("txn_date", { ascending: false }),
-          supabase.from("fee_plans").select("id, name, amount, cycle_mode, cycle_unit, cycle_every, service").eq("organization_id", org.id).is("archived_at", null).or(`building_id.is.null,building_id.eq.${resident.building_id}`).order("name"),
+          history.from("due_balances").select("*").eq("resident_id", residentId).order("due_date"),
+          paymentsLoad!,
+          history.from("resident_balances").select("outstanding, credit, deposit_balance").eq("resident_id", residentId).single(),
+          history.from("resident_fee_assignments").select("id, label, amount, cycle_unit, cycle_every, start_date, status, auto_extend_days, replaces").eq("resident_id", residentId).order("created_at", { ascending: false }),
+          history.from("deposit_transactions").select("id, kind, amount, method, txn_date, note").eq("resident_id", residentId).order("txn_date", { ascending: false }),
+          supabase.from("fee_plans").select("id, name, amount, building_id, cycle_mode, cycle_unit, cycle_every, service").eq("organization_id", org.id).is("archived_at", null).order("name"),
           supabase.from("billing_rules")
             .select("building_id, cycle_unit, cycle_every, period_anchor, first_period, due_basis, due_offset_days, due_day_of_month, due_month_shift, checkout_rule, auto_extend_days, initial_terms")
             .eq("organization_id", org.id).or(`building_id.is.null,building_id.eq.${resident.building_id}`),
         ])
       : Promise.resolve(null),
-    canManage ? supabase.from("resident_logins").select("profile_id").eq("resident_id", residentId).maybeSingle() : none,
+    loadProofs(),
+    loadLoginProfile(),
   ]);
+  const buildingName = new Map((buildings.data ?? []).map((b) => [b.id, b.name]));   // only the buildings this person may open
+  const placeOf = (id: string | null) => buildingName.get(id ?? "") ?? "Another building";
+  const homeName = buildingName.get(resident.building_id);
+  const elsewhere = (id: string | null) => (id !== null && id !== resident.building_id ? placeOf(id) : null);
   const docs = docsRes.data ?? [];
   const type = (types.data ?? []).find((t) => t.id === resident.resident_type_id);
   const stays = staysRes.data ?? [];
@@ -87,26 +129,19 @@ export default async function ResidentPage({
   const bedName = new Map(stays.map((s) => {
     const bed = Array.isArray(s.beds) ? s.beds[0] : s.beds;
     const room = bed && (Array.isArray(bed.rooms) ? bed.rooms[0] : bed.rooms);
-    return [s.bed_id, `Room ${room?.label ?? "?"} · Bed ${bed?.label ?? "?"}`] as const;
+    return [s.bed_id, `${elsewhere(s.building_id) ? `${elsewhere(s.building_id)} · ` : ""}Room ${room?.label ?? "?"} · Bed ${bed?.label ?? "?"}`] as const;
   }));
 
   // ---- money ---------------------------------------------------------------------------------------------
   const dues = money?.[0].data ?? [];
   const payments = money?.[1].data ?? [];
-  const paymentIds = payments.map((p) => p.id);
-  const loginLink = loginLinkRes.data as { profile_id: string } | null;
-  const [paymentProofsRes, loginProfileRes] = await Promise.all([
-    canFeesView && paymentIds.length > 0
-      ? supabase.from("attachments").select("id, entity_id, file_name").eq("organization_id", org.id).eq("entity_type", "payment").in("entity_id", paymentIds).is("archived_at", null)
-      : none,
-    loginLink ? createAdminClient().from("profiles").select("login_id, status").eq("id", loginLink.profile_id).maybeSingle() : none,
-  ]);
-  const loginProfile = loginProfileRes.data as { login_id: string; status: string } | null;
-  const proofByPayment = new Map(((paymentProofsRes.data ?? []) as { id: string; entity_id: string; file_name: string }[]).map((a) => [a.entity_id, a]));
+  const proofByPayment = new Map(paymentProofs.map((a) => [a.entity_id, a]));
   const balance = money?.[2].data ?? { outstanding: 0, credit: 0, deposit_balance: 0 };
   const assignments = money?.[3].data ?? [];
   const deposits = money?.[4].data ?? [];
-  const plans = (money?.[5].data ?? []).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const allPlans = (money?.[5].data ?? []).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const plans = allPlans.filter((p) => p.building_id === null || p.building_id === resident.building_id);
+  const runningFees = assignments.filter((a) => a.status === "active" && a.cycle_unit).map((a) => ({ id: a.id, label: a.label, amount: Number(a.amount), cycle_unit: a.cycle_unit, cycle_every: a.cycle_every }));
   // the billing rule that applies to this resident's building: its own, else the organization's, else the standard one
   const ruleRows = (money?.[6].data ?? []) as (RuleTerms & { building_id: string | null })[];
   const ownRule = ruleRows.find((r) => r.building_id === resident.building_id);
@@ -115,7 +150,10 @@ export default async function ResidentPage({
   const ruleSource: "building" | "organization" | "default" = ownRule ? "building" : orgRule ? "organization" : "default";
   const openDues = dues.filter((d) => Number(d.outstanding) > 0).map((d) => ({ due_id: d.due_id, label: d.label, due_date: d.due_date, outstanding: Number(d.outstanding) }));
   const outstanding = Number(balance.outstanding);
+  // the same sums the resident sees in their own login
+  const fees = summarizeFees(dues.map((d) => ({ due_date: d.due_date, amount: Number(d.amount), adjustment: Number(d.adjustment), paid: Number(d.paid), outstanding: Number(d.outstanding) })), today);
   const hidden = { slug, residentId };
+  const photo = photoSrc(residentId, resident.photo_updated_at);
   const cur = org.currency;
   const customValues = resident.custom as Record<string, unknown>;
   const customFields = (defs.data ?? []) as FieldDef[];
@@ -130,7 +168,7 @@ export default async function ResidentPage({
 
 
   const reminderLink = canFeesView && active && outstanding > 0
-    ? whatsappLink(resident.phone, reminderMessage({ residentName: resident.full_name, orgName: org.name, buildingName: building.data?.name, amountText: formatMoney(outstanding, cur), oldestDueText: openDues[0] ? formatDate(openDues[0].due_date) : null }))
+    ? whatsappLink(resident.phone, reminderMessage({ residentName: resident.full_name, orgName: org.name, buildingName: homeName, amountText: formatMoney(outstanding, cur), oldestDueText: openDues[0] ? formatDate(openDues[0].due_date) : null }))
     : null;
   const noReminderNumber = canFeesView && active && outstanding > 0 && !reminderLink;
   const phoneLink = resident.phone ? <a href={`tel:${resident.phone}`} className="inline-flex min-h-10 items-center font-medium text-blue-700 hover:underline">{resident.phone}</a> : null;
@@ -142,11 +180,11 @@ export default async function ResidentPage({
     <>
       <PageHeader
         back={{ href: `/o/${slug}/residents`, label: "Residents" }}
-        title={resident.full_name}
+        title={<span className="flex items-center gap-4"><Avatar name={resident.full_name} src={photo} className="h-14 w-14 font-sans text-lg sm:h-16 sm:w-16" /><span className="min-w-0 break-words">{resident.full_name}</span></span>}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2">
             <span>{resident.code}</span>
-            <span>{building.data?.name}</span>
+            <span>{homeName}</span>
             <span>{type?.name}</span>
             {phoneLink ?? <span>No phone</span>}
             <span>Joined {formatDate(resident.join_date)}</span>
@@ -165,13 +203,23 @@ export default async function ResidentPage({
         }
       />
       {notice ? <p role="status" className="-mt-2 mb-6 flex items-start gap-2 text-sm text-zinc-700"><Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />{notice}</p> : null}
-      {noReminderNumber ? <p className="-mt-2 mb-6 text-sm text-zinc-600">Add a valid mobile number to send a WhatsApp reminder.</p> : null}
+      {noReminderNumber ? <p className="-mt-2 mb-6 text-sm text-zinc-600">Add a mobile number to send reminders.</p> : null}
 
       {canFeesView ? (
-        <div className="mb-6 grid grid-cols-3 gap-3 text-sm">
-          <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2.5 shadow-card sm:px-4"><div className="text-sm text-zinc-600">Owes</div><div className={`text-lg font-semibold ${outstanding > 0 ? "text-red-700" : "text-zinc-900"}`}>{formatMoney(outstanding, cur)}</div></div>
-          <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2.5 shadow-card sm:px-4"><div className="text-sm text-zinc-600">Paid in advance</div><div className="text-lg font-semibold text-zinc-900">{formatMoney(balance.credit, cur)}</div></div>
-          <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2.5 shadow-card sm:px-4"><div className="text-sm text-zinc-600">Deposit</div><div className="text-lg font-semibold text-zinc-900">{formatMoney(balance.deposit_balance, cur)}</div></div>
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {([
+            ["Total Fees", fees.total, false],
+            ["Paid", fees.paid, false],
+            ["Pending", outstanding, false],
+            ["Due", fees.dueNow, fees.dueNow > 0],
+            ["Advance", Number(balance.credit), false],
+            ["Deposit", Number(balance.deposit_balance), false],
+          ] as const).map(([label, amount, alert]) => (
+            <div key={label} className="rounded-lg border border-zinc-200 bg-white px-3 py-2.5 shadow-card sm:px-4">
+              <div className="text-sm text-zinc-600">{label}</div>
+              <div className={`text-lg font-semibold tabular-nums ${alert ? "text-red-700" : "text-zinc-900"}`}>{formatMoney(amount, cur)}</div>
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -193,6 +241,7 @@ export default async function ResidentPage({
       <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-2">
         <a href="#details" className={sectionLink}>Details</a>
         <a href="#bed" className={sectionLink}>Bed</a>
+        {canManage && active ? <a href="#stay" className={sectionLink}>Stay period</a> : null}
         {canFeesView ? <a href="#money" className={sectionLink}>Money</a> : null}
         <a href="#documents" className={sectionLink}>Documents</a>
       </nav>
@@ -202,7 +251,7 @@ export default async function ResidentPage({
           <Disclosure title="More" hint="Notice and check out">
             <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Notice to leave</h2>
             <p className="mt-1 text-sm leading-6 text-zinc-600">
-              When a resident says they will leave, record the date. The managers are told, and you are reminded 3 days before. {resident.planned_leave_on ? "Saving again changes the date." : ""}
+              You are reminded 3 days before. {resident.planned_leave_on ? "Saving again changes the date." : ""}
             </p>
             <ActionForm action={giveNotice} hidden={{ slug, residentId }} className="mt-3 space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -213,8 +262,8 @@ export default async function ResidentPage({
             </ActionForm>
             <h2 className="mt-8 border-t border-zinc-100 pt-6 font-display text-xl font-medium tracking-tight text-zinc-900">Check out</h2>
             <p className="mt-1 text-sm leading-6 text-zinc-600">
-              Ends the stay and the fee plans, and cancels dues for periods that have not started. {canFeesView && outstanding > 0 ? <b className="text-red-700">This resident still owes {formatMoney(outstanding, cur)}.</b> : null}
-              {canFeesView && Number(balance.deposit_balance) > 0 ? ` Deposit of ${formatMoney(balance.deposit_balance, cur)} is still held. Refund or deduct it below.` : ""}
+              Ends the stay and stops the fees. {canFeesView && outstanding > 0 ? <b className="text-red-700">Pending {formatMoney(outstanding, cur)}.</b> : null}
+              {canFeesView && Number(balance.deposit_balance) > 0 ? ` Deposit of ${formatMoney(balance.deposit_balance, cur)} to refund or deduct below.` : ""}
             </p>
             <ActionForm action={checkOutResident} hidden={hidden} className="mt-3 space-y-3">
               <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
@@ -227,7 +276,7 @@ export default async function ResidentPage({
                   hint={currentBed?.occupied_since ? `Must be after the check-in date (${formatDate(currentBed.occupied_since)}).` : undefined}
                   required
                 />
-                {canWaive ? <label className="flex min-h-12 items-center gap-2 text-sm"><input type="checkbox" name="waive" /> Waive whatever is still owed</label> : <span />}
+                {canWaive ? <label className="flex min-h-12 items-center gap-2 text-sm"><input type="checkbox" name="waive" /> Waive pending fees</label> : <span />}
                 {canWaive ? <Field label="Reason for waiving" optional name="reason" /> : null}
               </div>
               <SmallButton danger dialog confirm="Check this resident out? This ends their stay and fees." dialogTitle="Check out resident" dialogConfirmLabel="Check out">Check out</SmallButton>
@@ -240,10 +289,11 @@ export default async function ResidentPage({
         {/* ---------------- Details ---------------- */}
         <div id="details" className="scroll-mt-20"><Card>
           <SectionTitle>Details</SectionTitle>
+          {canManage ? <ResidentPhoto slug={slug} residentId={residentId} name={resident.full_name} src={photo} /> : null}
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               ["Resident type", type?.name ?? NONE],
-              ["Building", building.data?.name ?? NONE],
+              ["Building", homeName ?? NONE],
               ["Alternate phone", resident.alt_phone ?? NONE],
               ["Joining date", formatDate(resident.join_date)],
               ["Guardian or emergency contact", resident.guardian_name ?? NONE],
@@ -302,19 +352,23 @@ export default async function ResidentPage({
             <p className="text-sm text-zinc-600">{active ? "No bed assigned." : "Not staying."}</p>
           )}
 
-          {canManage && active && type?.includes_stay ? (
+          {canManage && active && type?.includes_stay && !currentBed ? (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <ActionForm action={currentBed ? transferResident : checkInResident} hidden={hidden} className="space-y-3 rounded-lg border border-zinc-200 p-4">
-                <p className="text-sm font-medium text-zinc-800">{currentBed ? "Move to another bed" : "Check in to a bed"}</p>
-                <Select label={currentBed ? "New bed" : "Bed"} name="bedId" defaultValue="" required>
+              <ActionForm action={checkInResident} hidden={hidden} className="space-y-3 rounded-lg border border-zinc-200 p-4">
+                <p className="text-sm font-medium text-zinc-800">Check in to a bed</p>
+                <Select label="Bed" name="bedId" defaultValue="" required>
                   <option value="" disabled>Choose a free bed…</option>
                   {freeBeds.map((b) => <option key={b.bed_id} value={b.bed_id}>{b.floor_label} · Room {b.room_label} · Bed {b.bed_label}</option>)}
                 </Select>
-                <Field label={currentBed ? "Move date" : "Check-in date"} name="date" type="date" defaultValue={today} required />
+                <Field label="Check-in date" name="date" type="date" defaultValue={today} required />
                 {freeBeds.length === 0 ? <p className="text-sm text-amber-800">No free beds in this building.</p> : null}
-                <SubmitButton>{currentBed ? "Move" : "Check in"}</SubmitButton>
+                <SubmitButton>Check in</SubmitButton>
               </ActionForm>
             </div>
+          ) : null}
+          {canManage && active ? (
+            <MoveSection slug={slug} orgId={org.id} residentId={residentId} buildingId={resident.building_id} hasBed={Boolean(currentBed)} needsBed={Boolean(type?.includes_stay)}
+              today={today} currency={cur} fees={runningFees} plans={allPlans} canChangeFees={canFeesManage && canFeesView} />
           ) : null}
 
           {stays.length > 0 ? (
@@ -331,7 +385,29 @@ export default async function ResidentPage({
               </table>
             </div>
           ) : null}
+
+          {moves.length > 0 ? (
+            <div className="mt-5 text-sm">
+              <p className="mb-2 font-medium text-zinc-800">Moves and fee changes</p>
+              <ul className="divide-y divide-zinc-100">
+                {moves.map((m) => {
+                  const fees = m.fees as unknown as FeeResult[];
+                  return (
+                    <li key={m.id} className="py-2">
+                      <p><span className="text-zinc-600">{formatDate(m.moved_on)}</span> · {moveTitle({ ...m, from: placeOf(m.from_building_id), to: placeOf(m.to_building_id) })}</p>
+                      {canFeesView && fees.length > 0 ? <p className="mt-1 text-zinc-600">{feeLines({ fees, left_over: 0 }, cur).join(" ")}</p> : null}
+                      {m.note ? <p className="mt-1 text-zinc-600">{m.note}</p> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </Card></div>
+
+        {canManage && active ? (
+          <StaySection slug={slug} resident={resident} today={today} currency={cur} hasBed={Boolean(type?.includes_stay)} canChangeFees={canFeesManage} />
+        ) : null}
 
         {/* ---------------- Rent and fees ---------------- */}
         {canFeesView ? (
@@ -357,11 +433,11 @@ export default async function ResidentPage({
                     const adj = Number(d.adjustment);
                     const statusText = st === "overdue" || st === "partial"
                       ? <Badge tone={DUE_STATUS_TONE[st]}>{DUE_STATUS_LABEL[st]}</Badge>
-                      : <span className="text-sm text-zinc-600">{DUE_STATUS_LABEL[st]}</span>;
+                      : <span className="text-sm text-zinc-600">{st === "paid" && Number(d.paid) === 0 ? "Cancelled" : DUE_STATUS_LABEL[st]}</span>;
                     return (
                       <tr key={d.due_id} className="align-top">
                         <td className={td}>
-                          <div className="font-medium text-zinc-900">{d.label}</div>
+                          <div className="font-medium text-zinc-900">{d.label}{elsewhere(d.building_id) ? <span className="font-normal text-zinc-600"> · {elsewhere(d.building_id)}</span> : null}</div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-zinc-600 sm:hidden">Due {formatDate(d.due_date)} {statusText}</div>
                           <div className="mt-1 text-sm text-zinc-600 md:hidden">{formatMoney(d.amount, cur)} total, {formatMoney(d.paid, cur)} paid{adj !== 0 ? `, adjusted ${adj > 0 ? "+" : ""}${formatMoney(adj, cur)}` : ""}</div>
                           {canWaive && active ? (
@@ -391,22 +467,37 @@ export default async function ResidentPage({
 
             {assignments.length > 0 ? (
               <div className="mt-5 text-sm">
-                <p className="mb-2 font-medium text-zinc-800">Fee plans on this resident</p>
+                <p className="mb-2 font-medium text-zinc-800">How the fees are charged</p>
                 <ul className="divide-y divide-zinc-100">
                   {assignments.map((a) => (
                     <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
                       <span>{a.label} · {formatMoney(a.amount, cur)}{` ${describeCycle(a.cycle_unit, a.cycle_every)}`}</span>
-                      <span className={a.status === "active" ? "text-zinc-800" : "text-zinc-500"}>{a.status === "active" ? "Active" : "Ended"}</span>
-                      {canFeesManage && active && a.status === "active" && a.cycle_unit ? (
-                        <ActionForm action={renewAssignment} hidden={{ slug, assignmentId: a.id }} className="flex items-center gap-2">
-                          <input name="terms" type="number" min={1} max={60} defaultValue={1} aria-label="Terms to add" className="min-h-10 w-16 border px-2" />
-                          <SmallButton>Add more terms (renew)</SmallButton>
-                        </ActionForm>
+                      {a.status !== "active" ? <span className="text-zinc-500">Ended</span>
+                        : a.cycle_unit ? <span className={a.auto_extend_days === null ? "font-medium text-amber-800" : "text-zinc-600"}>{a.auto_extend_days === null ? "Next bill is not added automatically" : "Next bill is added automatically"}</span> : null}
+                      {canFeesManage && active && a.status === "active" ? (
+                        <div className="flex flex-wrap items-start gap-2">
+                          {a.cycle_unit ? (
+                            <>
+                              <ActionForm action={setFeeAuto} hidden={{ slug, assignmentId: a.id, on: a.auto_extend_days === null ? "1" : "0" }} className="space-y-2">
+                                <SmallButton>{a.auto_extend_days === null ? "Add automatically" : "Stop automatic bills"}</SmallButton>
+                              </ActionForm>
+                              <ActionForm action={renewAssignment} hidden={{ slug, assignmentId: a.id }} className="flex flex-wrap items-center gap-2">
+                                <input name="terms" type="number" min={1} max={60} defaultValue={1} aria-label="Bills to add" className="min-h-10 w-16 border px-2" />
+                                <SmallButton>Add bills now</SmallButton>
+                              </ActionForm>
+                            </>
+                          ) : null}
+                          {a.replaces === null ? <InlineDisclosure label="Charged wrongly?"><CorrectFeeForm slug={slug} fee={{ id: a.id, label: a.label, amount: Number(a.amount), cycle_unit: a.cycle_unit, cycle_every: a.cycle_every }} currency={cur} /></InlineDisclosure> : null}
+                        </div>
                       ) : null}
                     </li>
                   ))}
                 </ul>
               </div>
+            ) : null}
+
+            {canFeesManage && active && runningFees.length > 0 ? (
+              <div className="mt-3"><InlineDisclosure label="Change a fee"><ChangeFeeForm slug={slug} fees={runningFees} plans={plans} today={today} currency={cur} /></InlineDisclosure></div>
             ) : null}
 
             {canFeesManage && active ? (
@@ -422,6 +513,7 @@ export default async function ResidentPage({
         {canFeesView ? (
           <div id="payments" className="scroll-mt-20"><Card>
             <SectionTitle>Payments</SectionTitle>
+            {canPay ? <WaitingPayments slug={slug} residentId={residentId} currency={cur} /> : null}
             {canPay ? (
               <div className="rounded-lg border border-zinc-200 p-4">
                 <RecordPaymentForm slug={slug} residentId={residentId} openDues={openDues} today={today} currency={cur} credit={Number(balance.credit)} />
@@ -438,13 +530,16 @@ export default async function ResidentPage({
                       <tr key={p.id} className="align-top">
                         <td className={td}>
                           <div className="flex flex-wrap items-center gap-x-3">
-                            <Link href={`/o/${slug}/receipts/${p.id}`} className="inline-flex min-h-10 items-center font-medium text-blue-700 hover:underline">{p.receipt_no}</Link>
+                            {buildingName.has(p.building_id)
+                              ? <Link href={`/o/${slug}/receipts/${p.id}`} className="inline-flex min-h-10 items-center font-medium text-blue-700 hover:underline">{p.receipt_no}</Link>
+                              : <span className="inline-flex min-h-10 items-center font-medium text-zinc-900">{p.receipt_no}</span>}
+                            {elsewhere(p.building_id) ? <span className="text-zinc-600">{elsewhere(p.building_id)}</span> : null}
                             {proof ? <a href={`/o/${slug}/files/${proof.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-sm text-blue-700 underline">Proof</a> : null}
                             {p.reversed_at ? <span className="text-sm text-zinc-500">Reversed</span> : null}
                           </div>
                           {p.reversed_at && p.reverse_reason ? <div className="text-sm text-zinc-600">{p.reverse_reason}</div> : null}
                           <div className="mt-1 text-sm text-zinc-600 sm:hidden">{formatDate(p.paid_on)} · {METHOD_LABEL[p.method]}{p.reference ? ` · ${p.reference}` : ""}</div>
-                          {canReverse && !p.reversed_at ? (
+                          {canReverse && !p.reversed_at && buildingName.has(p.building_id) ? (
                             <details className="mt-2">
                               <summary className={summaryButton}>Reverse</summary>
                               <ActionForm action={reversePayment} hidden={{ slug, paymentId: p.id }} className="mt-2 w-full min-w-0 space-y-3 sm:w-72">
@@ -469,7 +564,7 @@ export default async function ResidentPage({
         {/* ---------------- Deposit ---------------- */}
         {canFeesView ? (
           <Card>
-            <SectionTitle hint="Kept separate from rent and fees.">Security deposit</SectionTitle>
+            <SectionTitle>Security deposit</SectionTitle>
             <p className="text-sm">Held now: <b>{formatMoney(balance.deposit_balance, cur)}</b></p>
             {deposits.length > 0 ? (
               <ul className="mt-2 text-sm">
@@ -546,10 +641,20 @@ export default async function ResidentPage({
           </Card>
         ) : null}
 
+        {canManage ? (
+          <Disclosure title="Delete resident" hint="Show">
+            <p className="mb-3 text-sm text-zinc-700">
+              For someone added by mistake. If they have fees, payments or complaints, check them out instead.
+            </p>
+            <ActionForm action={deleteResident} hidden={hidden}>
+              <SmallButton danger dialog dialogTitle="Delete resident" dialogConfirmLabel="Delete" confirm={`Delete ${resident.full_name} completely? This cannot be undone.`}>Delete resident</SmallButton>
+            </ActionForm>
+          </Disclosure>
+        ) : null}
+
         {/* ---------------- Resident portal login ---------------- */}
         {canManage ? (
           <Disclosure title="Resident login" hint="Show">
-            <p className="mb-3 text-sm text-zinc-600">Optional. Lets the resident see their own fees and receipts and raise complaints.</p>
             <ResidentLoginPanel slug={slug} residentId={residentId} suggested={(resident.phone ?? "").replace(/\D/g, "").slice(-10)} active={active}
               login={loginProfile ? { loginId: loginProfile.login_id, status: loginProfile.status } : null} />
           </Disclosure>

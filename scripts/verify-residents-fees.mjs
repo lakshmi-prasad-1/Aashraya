@@ -80,41 +80,41 @@ try {
   check("a resident's home building cannot be changed", !!moveBuilding.error, moveBuilding.error?.code);
 
   // ---- stays ------------------------------------------------------------------------------------------------
-  const ci1 = await cMgr.rpc("check_in", { p_resident: r1.data.id, p_bed: bed101A, p_start: "2027-01-01" });
+  const ci1 = await cMgr.rpc("check_in", { p_resident: r1.data.id, p_bed: bed101A, p_start: "2026-01-01" });
   check("manager can check a resident into a bed", !ci1.error, ci1.error?.message);
-  const dbl = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2027-01-05" });
+  const dbl = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2026-01-05" });
   check("the same bed cannot be given to a second resident", !!dbl.error, dbl.error?.code);
-  const twice = await cMgr.rpc("check_in", { p_resident: r1.data.id, p_bed: bed101B, p_start: "2027-01-05" });
+  const twice = await cMgr.rpc("check_in", { p_resident: r1.data.id, p_bed: bed101B, p_start: "2026-01-05" });
   check("a resident cannot occupy two beds at once", !!twice.error, twice.error?.code);
-  const foodStay = await cMgr.rpc("check_in", { p_resident: r3.data.id, p_bed: bed101B, p_start: "2027-01-01" });
+  const foodStay = await cMgr.rpc("check_in", { p_resident: r3.data.id, p_bed: bed101B, p_start: "2026-01-01" });
   check("a food-only resident cannot be given a bed", foodStay.error?.code === "23514", foodStay.error?.message);
-  const otherBuildingBed = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: (await admin.from("beds").select("id").eq("building_id", b2).single()).data.id, p_start: "2027-01-01" });
+  const otherBuildingBed = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: (await admin.from("beds").select("id").eq("building_id", b2).single()).data.id, p_start: "2026-01-01" });
   check("a bed from another building is refused", !!otherBuildingBed.error, otherBuildingBed.error?.code);
   const blockBed = await cMgr.from("beds").update({ status: "maintenance" }).eq("id", bed101A);
   check("an occupied bed cannot be put under maintenance", blockBed.error?.code === "23514", blockBed.error?.code);
   await cMgr.from("beds").update({ status: "maintenance" }).eq("id", bed102B);
-  const maintStay = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed102B, p_start: "2027-01-01" });
+  const maintStay = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed102B, p_start: "2026-01-01" });
   check("a bed under maintenance cannot be assigned", maintStay.error?.code === "23514", maintStay.error?.code);
-  const staffCheckin = await cStaff.rpc("check_in", { p_resident: r2.data.id, p_bed: bed102A, p_start: "2027-01-01" });
+  const staffCheckin = await cStaff.rpc("check_in", { p_resident: r2.data.id, p_bed: bed102A, p_start: "2026-01-01" });
   check("staff cannot check residents in", staffCheckin.error?.code === "42501", staffCheckin.error?.code);
 
   // concurrency: two residents race for the same free bed
   const raceA = await newRes(cMgr, b1, "Racer A");
   const raceB = await newRes(cMgr, b1, "Racer B");
   const race = await Promise.all([
-    cMgr.rpc("check_in", { p_resident: raceA.data.id, p_bed: bed102A, p_start: "2027-02-01" }),
-    cMgr.rpc("check_in", { p_resident: raceB.data.id, p_bed: bed102A, p_start: "2027-02-01" }),
+    cMgr.rpc("check_in", { p_resident: raceA.data.id, p_bed: bed102A, p_start: "2026-02-01" }),
+    cMgr.rpc("check_in", { p_resident: raceB.data.id, p_bed: bed102A, p_start: "2026-02-01" }),
   ]);
   check("two simultaneous check-ins to one bed: exactly one wins", race.filter((r) => !r.error).length === 1, race.map((r) => r.error?.code ?? "ok").join());
 
-  const early = await cMgr.rpc("transfer_bed", { p_resident: r1.data.id, p_new_bed: bed101B, p_date: "2027-01-01" });
+  const early = await cMgr.rpc("transfer_bed", { p_resident: r1.data.id, p_new_bed: bed101B, p_date: "2026-01-01" });
   check("a transfer on/before the check-in date is refused", early.error?.code === "23514", early.error?.message);
-  const tr = await cMgr.rpc("transfer_bed", { p_resident: r1.data.id, p_new_bed: bed101B, p_date: "2027-02-10" });
+  const tr = await cMgr.rpc("transfer_bed", { p_resident: r1.data.id, p_new_bed: bed101B, p_date: "2026-02-10" });
   check("a resident can be transferred to another bed", !tr.error, tr.error?.message);
   const { data: stays1 } = await cOwner.from("stays").select("bed_id, start_date, end_date").eq("resident_id", r1.data.id).order("start_date");
   check("transfer keeps full bed history (old stay ended, new stay open)",
-    stays1.length === 2 && stays1[0].end_date === "2027-02-10" && stays1[1].end_date === null && stays1[1].bed_id === bed101B);
-  const reuse = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2027-02-10" });
+    stays1.length === 2 && stays1[0].end_date === "2026-02-10" && stays1[1].end_date === null && stays1[1].bed_id === bed101B);
+  const reuse = await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2026-02-10" });
   check("the vacated bed can immediately be re-used", !reuse.error, reuse.error?.message);
   const hardDelete = await cOwner.from("stays").delete().eq("resident_id", r1.data.id).select();
   check("clients cannot delete stay history", !!hardDelete.error || (hardDelete.data ?? []).length === 0);
@@ -126,18 +126,18 @@ try {
   check("staff cannot create fee plans", !!staffPlan.error, staffPlan.error?.code);
 
   // monthly custom fee starting at month end: 31 Jan, 28 Feb, 31 Mar
-  const asg = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Food", p_amount: 5000, p_period_months: 1, p_start: "2027-01-31", p_terms: 3, p_due_offset_days: 0 });
+  const asg = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Food", p_amount: 5000, p_period_months: 1, p_start: "2026-01-31", p_terms: 3, p_due_offset_days: 0 });
   check("manager can assign a monthly fee for 3 terms", !asg.error, asg.error?.message);
   let { data: dues } = await cOwner.from("due_balances").select("*").eq("resident_id", r1.data.id).order("due_date");
   check("3 dues generated with month-end dates handled (31 Jan, 28 Feb, 31 Mar)",
-    dues.length === 3 && dues.map((d) => d.period_start).join() === "2027-01-31,2027-02-28,2027-03-31", dues.map((d) => d.period_start).join());
+    dues.length === 3 && dues.map((d) => d.period_start).join() === "2026-01-31,2026-02-28,2026-03-31", dues.map((d) => d.period_start).join());
   check("each due is 5000 and fully outstanding", dues.every((d) => money(d.amount) === 5000 && money(d.outstanding) === 5000));
 
-  const yearly = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: plan.data.id, p_label: null, p_amount: null, p_period_months: null, p_start: "2027-01-01", p_terms: 1, p_due_offset_days: 0 });
+  const yearly = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: plan.data.id, p_label: null, p_amount: null, p_period_months: null, p_start: "2026-01-01", p_terms: 1, p_due_offset_days: 0 });
   check("a plan-based yearly fee creates one due of 60000", !yearly.error, yearly.error?.message);
-  const zero = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Zero", p_amount: 0, p_period_months: 1, p_start: "2027-01-01", p_terms: 1 });
+  const zero = await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Zero", p_amount: 0, p_period_months: 1, p_start: "2026-01-01", p_terms: 1 });
   check("a fee of 0 is refused", zero.error?.code === "23514", zero.error?.code);
-  const staffFee = await cStaff.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "x", p_amount: 10, p_period_months: 1, p_start: "2027-01-01", p_terms: 1 });
+  const staffFee = await cStaff.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "x", p_amount: 10, p_period_months: 1, p_start: "2026-01-01", p_terms: 1 });
   check("staff cannot assign fees", staffFee.error?.code === "42501", staffFee.error?.code);
 
   // ---- payments ---------------------------------------------------------------------------------------------
@@ -169,13 +169,13 @@ try {
   check("overpayment clears everything and leaves 3000 as advance credit", money(b.outstanding) === 0 && money(b.credit) === 3000, JSON.stringify(b));
 
   // a new fee automatically consumes the advance credit
-  await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Electricity", p_amount: 1200, p_period_months: null, p_start: "2027-04-01", p_terms: 1 });
+  await cMgr.rpc("assign_fee", { p_resident: r1.data.id, p_plan: null, p_label: "Electricity", p_amount: 1200, p_period_months: null, p_start: "2026-04-01", p_terms: 1 });
   b = await bal(r1.data.id);
   check("a new due is paid from advance credit automatically (credit 3000 -> 1800)", money(b.outstanding) === 0 && money(b.credit) === 1800, JSON.stringify(b));
 
   // concurrency: 5 parallel payments of 400 against one 1000 due
   const racer = await newRes(cMgr, b1, "Payment Racer");
-  await cMgr.rpc("assign_fee", { p_resident: racer.data.id, p_plan: null, p_label: "Fee", p_amount: 1000, p_period_months: null, p_start: "2027-01-01", p_terms: 1 });
+  await cMgr.rpc("assign_fee", { p_resident: racer.data.id, p_plan: null, p_label: "Fee", p_amount: 1000, p_period_months: null, p_start: "2026-01-01", p_terms: 1 });
   const parallel = await Promise.all(Array.from({ length: 5 }, () => pay(cMgr, { resident: racer.data.id, amount: 400 })));
   const rb = await bal(racer.data.id);
   check("5 simultaneous payments never over-allocate (outstanding 0, credit 1000)", parallel.every((p) => !p.error) && money(rb.outstanding) === 0 && money(rb.credit) === 1000, JSON.stringify(rb));
@@ -194,7 +194,7 @@ try {
   check("a manager without payments.reverse cannot reverse", revMgr.error?.code === "42501", revMgr.error?.code);
   const noReason = await cOwner.rpc("reverse_payment", { p_payment: pc.data, p_reason: " " });
   check("a reversal needs a reason", noReason.error?.code === "23514");
-  await cMgr.rpc("assign_fee", { p_resident: r2.data.id, p_plan: null, p_label: "Rev test", p_amount: 800, p_period_months: null, p_start: "2027-01-01", p_terms: 1 });
+  await cMgr.rpc("assign_fee", { p_resident: r2.data.id, p_plan: null, p_label: "Rev test", p_amount: 800, p_period_months: null, p_start: "2026-01-01", p_terms: 1 });
   b = await bal(r2.data.id);
   check("before reversal: 500 credit auto-applied to the 800 due (300 left)", money(b.outstanding) === 300 && money(b.credit) === 0, JSON.stringify(b));
   const rev = await cOwner.rpc("reverse_payment", { p_payment: pc.data, p_reason: "wrong resident" });
@@ -230,39 +230,39 @@ try {
   const asgRow = (await cOwner.from("resident_fee_assignments").select("id").eq("resident_id", r1.data.id).eq("label", "Food").single()).data;
   const renew = await cMgr.rpc("renew_assignment", { p_assignment: asgRow.id, p_terms: 2 });
   const { data: afterRenew } = await cOwner.from("due_balances").select("period_start").eq("assignment_id", asgRow.id).order("period_start");
-  check("renewal adds the next 2 monthly terms after the last one", !renew.error && afterRenew.length === 5 && afterRenew[3].period_start === "2027-04-30", afterRenew.map((d) => d.period_start).join());
+  check("renewal adds the next 2 monthly terms after the last one", !renew.error && afterRenew.length === 5 && afterRenew[3].period_start === "2026-04-30", afterRenew.map((d) => d.period_start).join());
   check("renewing twice does not duplicate terms", !(await cMgr.rpc("renew_assignment", { p_assignment: asgRow.id, p_terms: 1 })).error && (await cOwner.from("due_balances").select("due_id").eq("assignment_id", asgRow.id)).data.length === 6);
 
   // ---- check-out --------------------------------------------------------------------------------------------
-  const co1 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2027-03-01", p_waive_remaining: false, p_reason: null });
-  check("check-out is refused while money is still owed", co1.error?.code === "23514" && /still owes/.test(co1.error.message), co1.error?.message);
-  const co2 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2027-03-01", p_waive_remaining: true, p_reason: " " });
+  const co1 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2026-03-01", p_waive_remaining: false, p_reason: null });
+  check("check-out is refused while money is still owed", co1.error?.code === "23514" && /fees pending/.test(co1.error.message), co1.error?.message);
+  const co2 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2026-03-01", p_waive_remaining: true, p_reason: " " });
   check("waiving at check-out needs a reason", co2.error?.code === "23514", co2.error?.message);
-  const co3 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2027-03-01", p_waive_remaining: true, p_reason: "settled in cash outside the system" });
+  const co3 = await cMgr.rpc("check_out", { p_resident: r2.data.id, p_date: "2026-03-01", p_waive_remaining: true, p_reason: "settled in cash outside the system" });
   check("check-out with a reasoned waiver succeeds", !co3.error, co3.error?.message);
   const left = (await cOwner.from("residents").select("status, left_on").eq("id", r2.data.id).single()).data;
-  check("resident is marked left with the check-out date", left.status === "left" && left.left_on === "2027-03-01");
+  check("resident is marked left with the check-out date", left.status === "left" && left.left_on === "2026-03-01");
   check("their outstanding balance is now 0 (waiver recorded, history kept)", money((await bal(r2.data.id)).outstanding) === 0);
   const { data: wv } = await admin.from("fee_adjustments").select("kind, reason").eq("resident_id", r2.data.id).eq("kind", "waiver");
   check("the waiver and its reason are stored", wv.length === 1 && /Waived at check-out/.test(wv[0].reason));
   check("the bed is free again after check-out", (await cOwner.from("bed_directory").select("resident_id").eq("bed_id", bed101A).single()).data.resident_id === null);
-  check("a resident who left cannot get new fees", (await cMgr.rpc("assign_fee", { p_resident: r2.data.id, p_plan: null, p_label: "x", p_amount: 10, p_period_months: null, p_start: "2027-05-01", p_terms: 1 })).error?.code === "23514");
-  check("a resident who left cannot be checked into a bed", !!(await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2027-05-01" })).error);
+  check("a resident who left cannot get new fees", (await cMgr.rpc("assign_fee", { p_resident: r2.data.id, p_plan: null, p_label: "x", p_amount: 10, p_period_months: null, p_start: "2026-05-01", p_terms: 1 })).error?.code === "23514");
+  check("a resident who left cannot be checked into a bed", !!(await cMgr.rpc("check_in", { p_resident: r2.data.id, p_bed: bed101A, p_start: "2026-05-01" })).error);
 
   // future dues are cancelled automatically; fully paid resident checks out cleanly
   const early2 = await newRes(cMgr, b1, "Early Leaver");
-  await cMgr.rpc("check_in", { p_resident: early2.data.id, p_bed: bed101A, p_start: "2027-03-02" });
-  await cMgr.rpc("assign_fee", { p_resident: early2.data.id, p_plan: null, p_label: "Rent", p_amount: 3000, p_period_months: 1, p_start: "2027-03-02", p_terms: 4 });
+  await cMgr.rpc("check_in", { p_resident: early2.data.id, p_bed: bed101A, p_start: "2026-03-02" });
+  await cMgr.rpc("assign_fee", { p_resident: early2.data.id, p_plan: null, p_label: "Rent", p_amount: 3000, p_period_months: 1, p_start: "2026-03-02", p_terms: 4 });
   await pay(cMgr, { resident: early2.data.id, amount: 3000 });
-  const co4 = await cMgr.rpc("check_out", { p_resident: early2.data.id, p_date: "2027-03-20", p_waive_remaining: false, p_reason: null });
+  const co4 = await cMgr.rpc("check_out", { p_resident: early2.data.id, p_date: "2026-03-20", p_waive_remaining: false, p_reason: null });
   check("check-out cancels not-yet-started dues and succeeds when current dues are paid", !co4.error, co4.error?.message);
   const eb = await bal(early2.data.id);
   check("future dues were waived automatically (outstanding 0)", money(eb.outstanding) === 0);
 
   // food-only resident (no bed) can check out
-  await cMgr.rpc("assign_fee", { p_resident: r3.data.id, p_plan: null, p_label: "Mess", p_amount: 2500, p_period_months: 1, p_start: "2027-01-01", p_terms: 1 });
+  await cMgr.rpc("assign_fee", { p_resident: r3.data.id, p_plan: null, p_label: "Mess", p_amount: 2500, p_period_months: 1, p_start: "2026-01-01", p_terms: 1 });
   await pay(cMgr, { resident: r3.data.id, amount: 2500 });
-  check("a food-only resident (no bed) can be checked out", !(await cMgr.rpc("check_out", { p_resident: r3.data.id, p_date: "2027-02-01", p_waive_remaining: false, p_reason: null })).error);
+  check("a food-only resident (no bed) can be checked out", !(await cMgr.rpc("check_out", { p_resident: r3.data.id, p_date: "2026-02-01", p_waive_remaining: false, p_reason: null })).error);
 
   // ---- isolation of money data ------------------------------------------------------------------------------
   check("org B owner sees no org A payments or dues", (await cOwnerB.from("payments").select("id")).data.length === 0 && (await cOwnerB.from("due_balances").select("due_id")).data.length === 0);

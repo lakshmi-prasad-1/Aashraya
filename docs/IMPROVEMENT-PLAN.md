@@ -1,5 +1,59 @@
 # Aashraya: findings and improvement plan
 
+## Update (27 Dec 2026, later): slow pages
+
+Most of the waiting was not the database working. It was pages asking one question, waiting for the answer, then asking the next (each trip is about 150 ms from the test machine). Old and new loading order were run alternately over the same connection, median of 9:
+
+| Page | Before | After | What changed |
+|---|---|---|---|
+| Buildings | 1064 ms | 522 ms | three counts per building (more with every building added) became one read of `building_stats` |
+| Receipt | 621 ms | 398 ms | four steps became two |
+| Complaint detail | 690 ms | 553 ms | the complaint loads together with the organization |
+| Expenses totals | 268 ms | 153 ms | new `spending_summary` instead of the whole `dashboard_summary` |
+| Dashboard phone numbers | 475 ms | 325 ms | they now come with `dashboard_analytics`, no second trip |
+
+`dashboard_analytics` itself went from 335 to 202 ms in the database (migration `20261227000020`); its figures were identical to the old version in 60 of 60 comparisons. `spending_summary` (migration `20261227000009`) matched in 40 of 40. Resident detail, Expenses and Room requests also lost a waiting step (not timed separately).
+
+Measure again with `npm run measure:pages` against a production build. Single runs vary by 100 to 200 ms, so compare pages you changed with pages you did not.
+
+Still open: `dashboard_summary` (about 125 to 150 ms), and the Fees list is sent twice in the page (phone cards and desktop table, 409 KB before compression). The first two rows of the "Larger changes" table below are partly done by this update.
+
+## Update (27 Dec 2026): page switching, navigation bar, sidebar
+
+Measured on a production build with a phone-sized browser, tapping the bottom bar (database round trips from the test machine cost about 150 ms each, the deployed app sits next to the database, so real times are lower but the saving is the same share):
+
+| | Before | After |
+|---|---|---|
+| Time until the screen reacts to a tap | 0.6 to 2.7 s (nothing moved until the whole page arrived) | about 70 ms (tab highlights, loading skeleton appears) |
+| Page seen in the last 30 seconds | 0.6 to 1.1 s | 60 to 80 ms (from the browser's memory) |
+| First visit to a page | 0.7 to 2.7 s | 0.6 to 1.9 s |
+
+What changed, and why it is safe:
+- `src/app/o/[slug]/loading.tsx`: a skeleton shown at once while the page loads. Pages stream in behind it.
+- Active tab and sidebar item switch at the moment of the tap (not when the next page has arrived). A thin line runs across the top while loading.
+- `staleTimes.dynamic = 30` in `next.config.ts`: pages opened in the last 30 seconds reopen from memory. Any save clears it. Checked: no data from one person is shown to the next person who signs in on the same browser, and sidebar counts update after a save without a reload.
+- `getCurrentUser` checks the session token by its signature (`getClaims`, 1 ms) instead of asking the Auth server (`getUser`, one network round trip) and then reading the profile in a second round trip. The profile (active status, password change flag) is still read on every request. The database already trusts the same signed token for every row (row-level security), so nothing is weakened. A sign-out on another device takes effect when the token expires (default 1 hour), not instantly.
+- Sidebar counts moved out of `my_org_context` (which every page called) into `nav_signals`, called only by the layout. Page changes no longer pay for them.
+- Migration `20261227000005`: `fees_overview` adds up credit held straight from payments instead of through `resident_balances`. Same result (tested with non-zero credit, rolled back), 267 ms to 131 ms in the database.
+- Removed four unused packages (`@tanstack/react-query`, `date-fns`, `react-hook-form`, `@hookform/resolvers`). `pg` is now a dev dependency (only scripts use it).
+- Browser check scripts import `scripts/_playwright-ready.mjs`, which waits for the skeleton to be replaced after `goto` and `reload`.
+
+### Larger changes found: not done, need a decision
+
+Measured inside the database as the signed-in owner (so row-level security applies), demo organization:
+
+| Item | Today | What it would take | Expected gain |
+|---|---|---|---|
+| `dashboard_analytics` | 355 ms | Rewrite the 470-line function: one pass over dues and payments instead of several, and return phone numbers so the page can drop its follow-up query | Dashboard about 400 ms faster |
+| `dashboard_summary` | 125 ms | Deposit total reads `resident_balances` (all residents). Sum `deposit_transactions` directly (same idea as fees_overview) | about 100 ms |
+| Detail pages (resident, complaint) | 2 to 3 steps after the context | Start the page's own query at the same time as the organization context and check the organization afterwards | one round trip per detail page |
+| Reference lists (buildings, resident types, fee plans) are fetched again on every page | 1 query per page | Cache per organization with tags and clear them in every action that edits them | one query per page, but every edit action must clear it: easy to get wrong with money screens |
+| Cache Components and Partial Prefetching (Next.js) | off on purpose | Per-user financial pages need `use cache: private` and a careful review of every page | pages open instantly even on first visit; a project of its own |
+| `due_balances` view | works out paid amount for every due on each read | Keep a running balance column maintained by the payment functions, or a materialized summary | large, but touches every money function and the "dues are immutable" rules |
+| Dashboard trend | returns 6 months | 12 months needs a function change | feature |
+
+Checked and found fine (no change): table sizes are small (largest is 8,100 audit rows), exact counts on payments and residents cost 2 to 4 ms in the database (the delay there is network, not the query), six unused indexes are 16 kB each, the 71 foreign keys without a matching index are small composite keys that only matter on deletes at much larger sizes, the largest JavaScript chunk is 224 kB.
+
 ## Status (26 Dec 2026, end of day): executed
 
 Migrations `20261226000001` to `20261226000006` are applied to the database. All checks pass (`typecheck`, `lint`, 92 unit tests, `verify:isolation`, `verify:phase8`, `verify:structure`, `verify:money`, `verify:search`, `verify:roles`, `verify:dashboard`, `verify:perf`, `verify:import`, `verify:reports`, `verify:pages`, `verify:phase6`, `verify:auditui`, `verify:e2e`).

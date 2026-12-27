@@ -14,7 +14,7 @@ export default async function NewBuildingPage({ params }: { params: Promise<{ sl
   const supabase = await createClient();
   const { data: categories } = await supabase
     .from("catalog_items")
-    .select("id, name")
+    .select("id, name, bed_limit")
     .eq("organization_id", org.id)
     .eq("kind", "room_category")
     .is("archived_at", null)
@@ -25,7 +25,7 @@ export default async function NewBuildingPage({ params }: { params: Promise<{ sl
       <PageHeader
         back={{ href: `/o/${slug}`, label: "All buildings" }}
         title="Add building"
-        subtitle="Set up floors, rooms and beds. You can change anything later."
+       
       />
       <BuildingWizard slug={slug} categories={categories ?? []} />
     </>

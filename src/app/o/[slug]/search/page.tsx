@@ -38,10 +38,10 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
   if (term.length < 2) {
     return (
       <>
-        <PageHeader title="Search" subtitle="Search residents, staff, receipts and more" />
+        <PageHeader title="Search" />
         <SearchBox slug={slug} q={q} />
-        <EmptyState icon="search" title="What are you looking for?">
-          Type at least two letters. Residents can be found by name, phone number, room number, guardian name or a code like R0012. Try <b>ravi 101</b>.
+        <EmptyState icon="search" title="Search">
+          Type at least two letters.
         </EmptyState>
       </>
     );
@@ -84,7 +84,7 @@ export default async function SearchPage({ params, searchParams }: { params: Pro
       <PageHeader title="Search" subtitle={`${total ? "Results" : "No results"} for "${q}"`} />
       <SearchBox slug={slug} q={q} />
       {total === 0 ? (
-        <EmptyState icon="search" title="Nothing found">Try fewer words, or just a phone number or room number.</EmptyState>
+        <EmptyState icon="search" title="Nothing found" />
       ) : null}
 
       {res.length > 0 ? (
@@ -168,7 +168,7 @@ function SearchBox({ slug, q }: { slug: string; q: string }) {
   return (
     <form action={`/o/${slug}/search`} className="relative mb-6 max-w-xl">
       <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-      <input name="q" defaultValue={q} autoFocus aria-label="Search everything" placeholder="Search residents, rooms, phones, receipts" className="w-full border bg-white py-3 pl-9 pr-3 text-base" />
+      <input name="q" defaultValue={q} autoFocus aria-label="Search everything" placeholder="Search" className="w-full border bg-white py-3 pl-9 pr-3 text-base" />
     </form>
   );
 }

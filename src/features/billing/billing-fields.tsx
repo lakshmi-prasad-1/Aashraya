@@ -64,7 +64,7 @@ export function TermsFields({ defaults, showTerms = true }: { defaults: TermsDef
       <fieldset className="rounded-lg border border-zinc-200 p-3 sm:p-4">
         <legend className="px-1 text-sm font-medium text-zinc-700">Deadline to pay</legend>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Select label="Counted from" name="dueBasis" defaultValue={defaults.due_basis} hint="Paid in advance, or after the period is over.">
+          <Select label="Counted from" name="dueBasis" defaultValue={defaults.due_basis} hint="Before or after the period">
             <option value="period_start">The start of the period</option>
             <option value="period_end">The end of the period</option>
           </Select>
@@ -73,10 +73,10 @@ export function TermsFields({ defaults, showTerms = true }: { defaults: TermsDef
             <option value="day">A day of the month</option>
           </Select>
           {dueMode === "offset" ? (
-            <Field label="Days" name="dueOffsetDays" type="number" min={-60} max={365} defaultValue={defaults.due_offset_days} hint="0 = that same day. Negative = earlier, for example -3." />
+            <Field label="Days" name="dueOffsetDays" type="number" min={-60} max={365} defaultValue={defaults.due_offset_days} hint="0 = same day, -3 = 3 days before" />
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Day" name="dueDayOfMonth" type="number" min={1} max={31} defaultValue={defaults.due_day_of_month ?? 5} required hint="31 means the last day in short months." />
+              <Field label="Day" name="dueDayOfMonth" type="number" min={1} max={31} defaultValue={defaults.due_day_of_month ?? 5} required hint="31 = last day of the month" />
               <Field label="Months later" name="dueMonthShift" type="number" min={0} max={12} defaultValue={defaults.due_month_shift} hint="0 = same month." />
             </div>
           )}
@@ -94,7 +94,7 @@ export function TermsFields({ defaults, showTerms = true }: { defaults: TermsDef
       <div className="space-y-2">
         <label className="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-700">
           <input type="checkbox" name="autoExtend" value="on" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="h-5 w-5" />
-          Keep adding the next period automatically until the resident leaves
+          Add the next fee automatically
         </label>
         {auto ? (
           <div className="max-w-xs">

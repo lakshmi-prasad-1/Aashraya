@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/auth/org-context";
+import { IdentityBanner } from "@/components/identity-banner";
+import { logoFor } from "@/lib/branding/logo-url";
 import { createClient } from "@/lib/supabase/server";
 import { calcDelta, calcRate, CHART_PALETTE } from "@/lib/charts";
 import { formatDate, formatMoney, formatMonth, monthBounds, parseMonth, todayIn } from "@/lib/format";
@@ -65,6 +67,7 @@ type Analytics = {
     id: string;
     full_name: string;
     code: string | null;
+    phone: string | null;
     building_id: string;
     building_name: string;
     overdue_amount: number;
@@ -211,7 +214,7 @@ export default async function DashboardPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { org, can } = await getOrgContext(slug);
+  const { org, can, user, role } = await getOrgContext(slug);
   const [canReports, canRecord] = await Promise.all([can("reports.view"), can("payments.record")]);
   if (!canReports) redirect(`/o/${slug}`);
 
@@ -254,7 +257,7 @@ export default async function DashboardPage({
       <>
         <PageHeader title="Dashboard" />
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">
-          We could not load the dashboard. Please refresh the page. If it keeps happening, try again in a few minutes.
+          Could not load the dashboard. Please refresh.
         </p>
       </>
     );
@@ -264,12 +267,9 @@ export default async function DashboardPage({
   const s = summaryRes.data as unknown as Summary;
   const a = (analyticsRes.data as unknown as Analytics | null) ?? null;
 
-  // Phone numbers for the WhatsApp buttons are not in the analytics result, so read them for the few residents listed.
+  // Each overdue resident in the analytics result carries their phone number, for the WhatsApp buttons.
   const overdueList = s.fees_visible && a ? a.top_overdue_residents : [];
-  const phoneRes = overdueList.length > 0
-    ? await supabase.from("residents").select("id, phone").in("id", overdueList.map((r) => r.id))
-    : { data: [] as { id: string; phone: string | null }[] };
-  const phoneOf = new Map((phoneRes.data ?? []).map((r) => [r.id, r.phone]));
+  const phoneOf = new Map(overdueList.map((r) => [r.id, r.phone]));
 
   const money = (n: number) => formatMoney(n, org.currency);
   const usableBeds = s.beds.occupied + s.beds.vacant;
@@ -338,6 +338,7 @@ export default async function DashboardPage({
 
   return (
     <>
+      <IdentityBanner organization={org.name} person={user.fullName} role={user.isPlatformAdmin ? "Platform admin" : (role ?? "Member")} logoSrc={logoFor({ id: org.id, at: org.logo_updated_at })} />
       <PageHeader
         title="Dashboard"
         subtitle={
@@ -403,11 +404,11 @@ export default async function DashboardPage({
             />
             <StatCard
               icon="receipt"
-              label="Rent due this month"
+              label="Total fees this month"
               value={money(s.billed)}
               note={
                 <span className="flex flex-wrap items-center justify-between gap-1">
-                  <span>Dues falling in {monthName}</span>
+                  <span>{monthName}</span>
                   {a ? <DeltaPill current={s.billed} previous={Number(a.prev_period.billed)} vsLabel={prevLabel} /> : null}
                 </span>
               }
@@ -441,14 +442,14 @@ export default async function DashboardPage({
           </div>
           {building ? (
             <p className="mt-2 text-sm text-zinc-600">
-              Staff salaries and advances belong to the whole organization, so they are left out when you view one building.
+              Salaries are not included for a single building.
             </p>
           ) : null}
         </>
       ) : (
         <div className="space-y-3">
           <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
-            Fee figures are hidden because your role cannot view fees.
+            Fee figures are hidden for your role.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
@@ -466,18 +467,18 @@ export default async function DashboardPage({
       {/* Unpaid rent and who to follow up with */}
       {s.fees_visible ? (
         <Card className="mt-6">
-          <CardTitle title="Unpaid" hint="Unpaid rent as on today" link={{ href: `/o/${slug}/fees`, label: "All fees" }} />
+          <CardTitle title="Pending fees" link={{ href: `/o/${slug}/fees`, label: "All fees" }} />
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-100 pb-4">
             <div>
               <div className={`font-display text-3xl font-medium tracking-tight ${overdue.total > 0 ? "text-red-700" : "text-zinc-900"}`}>
                 {money(s.outstanding)}
               </div>
               <p className="mt-1 text-sm text-zinc-600">
-                {money(overdue.total)} overdue · {money(s.upcoming)} not yet due
+                {money(overdue.total)} overdue · {money(s.upcoming)} upcoming
               </p>
               {a && a.resident_activity.upcoming_7d_dues > 0 ? (
                 <p className="mt-1 text-sm text-amber-800">
-                  {money(a.resident_activity.upcoming_7d_dues)} falls due in the next 7 days from {a.resident_activity.upcoming_7d_count}{" "}
+                  {money(a.resident_activity.upcoming_7d_dues)} due in the next 7 days from {a.resident_activity.upcoming_7d_count}{" "}
                   {a.resident_activity.upcoming_7d_count === 1 ? "resident" : "residents"}.
                 </p>
               ) : null}
@@ -488,8 +489,7 @@ export default async function DashboardPage({
             </div>
           </div>
 
-          <h3 className="mt-5 font-display text-lg font-medium text-zinc-900">Who to follow up with</h3>
-          <p className="mb-3 text-sm text-zinc-600">Tap a name to see dues or record a payment</p>
+          <h3 className="mb-3 mt-5 font-display text-lg font-medium text-zinc-900">Overdue residents</h3>
           {overdueList.length > 0 ? (
             <ul className="divide-y divide-zinc-100">
               {overdueList.map((r) => {
@@ -641,8 +641,8 @@ export default async function DashboardPage({
             {s.fees_visible ? (
               <div className="grid gap-8 lg:grid-cols-2">
                 <div>
-                  <CardTitle title="Unpaid by age" hint="Unpaid rent as on today" />
-                  <DetailRows rows={agingRows} empty="No unpaid rent." />
+                  <CardTitle title="Pending fees by age" />
+                  <DetailRows rows={agingRows} empty="No pending fees." />
                 </div>
                 <div>
                   <CardTitle title="How rent was paid" hint={`Payments received in ${monthName}`} link={{ href: `/o/${slug}/fees`, label: "Open fees" }} />
@@ -679,7 +679,7 @@ export default async function DashboardPage({
 
             {a && a.buildings.length > 0 ? (
               <div>
-                <CardTitle title="Buildings compared" hint="Tap a building to see only that building." />
+                <CardTitle title="Buildings compared" />
                 {/* Phones: one card per building. */}
                 <ul className="space-y-3 sm:hidden">
                   {a.buildings.map((b) => {
@@ -696,7 +696,7 @@ export default async function DashboardPage({
                         <dl className="mt-2 space-y-1 text-sm">
                           {s.fees_visible ? (
                             <>
-                              <div className="flex justify-between gap-3"><dt className="text-zinc-600">Rent due</dt><dd className="tabular-nums">{money(Number(b.billed))}</dd></div>
+                              <div className="flex justify-between gap-3"><dt className="text-zinc-600">Total fees</dt><dd className="tabular-nums">{money(Number(b.billed))}</dd></div>
                               <div className="flex justify-between gap-3"><dt className="text-zinc-600">Collected</dt><dd className="tabular-nums font-medium text-emerald-700">{money(Number(b.collected))}</dd></div>
                             </>
                           ) : null}
@@ -724,7 +724,7 @@ export default async function DashboardPage({
                         <th className={th}>Building</th>
                         <th className={th}>Beds filled</th>
                         <th className={th}>Residents</th>
-                        {s.fees_visible ? <th className={th}>Rent due</th> : null}
+                        {s.fees_visible ? <th className={th}>Total fees</th> : null}
                         {s.fees_visible ? <th className={th}>Collected</th> : null}
                         <th className={th}>Expenses</th>
                         {s.fees_visible ? <th className={th}>Overdue</th> : null}

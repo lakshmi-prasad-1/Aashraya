@@ -10,7 +10,7 @@ After 5 wrong passwords in a row the login is locked for 15 minutes.
 ## Set up in 3 steps (the "Get started" box on the Buildings page)
 1. **Add a building.** Say how many floors, rooms and beds it has. Every floor and room can be different, and you can rename, add or remove anything later.
 2. **Add your residents.** One by one (Residents → Add resident), or import a spreadsheet (Residents → Import from CSV). The import checks every row first and shows you the problems. Nothing is saved until you press Import.
-3. **Record the first payment.** Open a resident, add a fee (monthly, yearly, any number of months), then record what they paid.
+3. **Record the first payment.** Open a resident, add a fee and choose how it is charged: **Total fee (one time)**, every month, every 3 or 6 months, or every year. The form tells you what that means in money. Then record what they paid. A total can be paid in parts.
 
 ## Everyday tasks
 | I want to... | Go to |
@@ -18,7 +18,14 @@ After 5 wrong passwords in a row the login is locked for 15 minutes.
 | See how the business is doing | **Dashboard**: collected, billed, spent, net cash, overdue ageing, occupancy |
 | Record a payment and give a receipt | **Residents** → the resident → Payments → Record payment → Open receipt → **Download PDF** |
 | Remind someone who has not paid | The resident page or **Fees** → **WhatsApp**. It opens WhatsApp with the message typed; you press Send |
-| Move a resident to another bed | The resident → Bed and stay → Move to another bed |
+| Move a resident to another room or building | The resident → Bed and stay → **Move to another room or building**. Choose the bed and what happens to the rent; you see the exact amounts before you save. A later date plans the move |
+| Change the rent without moving | The resident → Rent and fees → **Change a fee** |
+| Set where residents pay (UPI ID, QR code, phone number, bank) | **Payment methods** in the menu. The ones under "All buildings" are for everyone; each building can add its own, or show only its own |
+| Choose what residents must send with a payment | **Payment methods** → Edit → **What residents must send**. Set the screenshot to Mandatory, Optional or Don't ask, and add your own questions. Tick **Mandatory** on the ones they cannot skip |
+| Check a payment a resident sent | **Payments to check** in the menu. Find the UTR in your bank or UPI app first, then **Approve** or **Reject** (with a reason). It counts as paid only after you approve |
+| Undo an approved payment | The resident → Payments → **Reverse** on its receipt |
+| Correct a fee saved the wrong way (a total saved as "every month") | The resident → Rent and fees → **Charged wrongly?** Payments stay as they are |
+| Two residents exchange beds | The resident → Bed and stay → **Swap beds** |
 | Check someone out | The resident → Check out. It stops fees for months not yet started and refuses if dues are unpaid unless you waive them with a reason |
 | Pay staff salaries | **Staff** → Pay this month's salaries (advances are recovered automatically) |
 | Record a bill or expense | **Expenses** → Record an expense (attach the bill photo or PDF) |
@@ -38,6 +45,35 @@ After 5 wrong passwords in a row the login is locked for 15 minutes.
 - **Deposits are not income.** They are tracked separately and shown as "held".
 - **One bed, one person.** The system will not let two residents be in one bed at the same time.
 - **Net cash** on the dashboard is money collected minus money spent. "Billed" is shown beside it because not everything billed has been paid yet.
+
+## Bookings and staying longer
+- **Adding someone with money:** on "Add resident" you can also tick rent, security deposit and payment received. Everything is saved together. If someone pays more than is due, the rest is kept as an advance and pays the next months by itself.
+- **Resident photo:** choose or take a photo on "Add resident", or later on the resident's page under Details, "Add photo". It shows in the residents list and on their page. Only staff who can see that resident can see the photo.
+- **Reserving a bed:** People, Reservations, "Reserve a bed". Only beds that are free for those dates are offered. A bed someone lives in can be reserved from the day they leave, so record their leaving date first.
+- **On arrival:** press "Arrived: add as resident". They get the reserved bed, and the token becomes their first payment.
+- **If they do not come:** the bed is freed after the hold days. If a token was paid, choose whether it was given back or kept.
+- **Staying longer:** open the resident, "Stay period", "Extend stay". Choose the new end date, the same or another bed, and a new rent if it changes. Months already paid keep the old rent. A move planned for later happens by itself on that day.
+- **Residents can ask too:** from their own login, Requests, "Stay longer". You approve or decline it. This follows the "Room/bed change requests" switch in Settings.
+- **You are reminded** 30 and 7 days before a stay ends, when it has ended, and the day before someone arrives.
+
+## Mess menu (food)
+
+Open **Mess menu** in the menu. The first time, tap **Create the menu**: it starts with Breakfast, Lunch, Snacks and Dinner.
+
+- **Meals and timings:** rename, add or remove meals and set any times. A meal can end after midnight.
+- **Weekly menu:** what is usually served on each weekday. "Use the same food on" copies a day to other days.
+- **Change for one day:** food not available, a special dish, another time, or no meal at all. Use **Change for this day** and add a note if you like. The usual menu is back the next day by itself. You can plan changes up to 90 days ahead.
+- **One building:** pick the building at the top. A change made there is only for that building. If its food is always different, tap **Give this building its own menu**; it starts as a copy of the shared one.
+- **Residents** see today's food on their Home page and the next 7 days under Food. Anything changed is marked, with the usual food shown below it. To hide it, turn off "Food menu" in Settings.
+- **Who can change it:** the owner, and roles with "Set the food menu and meal times" (managers have it). A manager can change only their own buildings. The shared menu needs access to every building, because it changes the food for all of them.
+
+## Deleting things (what is allowed, and why)
+- **Building:** "Archive building" (Buildings, open the building, Edit building) removes it with all its floors, rooms and beds in one step. It is refused while any resident is still staying there, and the message says how many. Check them out first (or delete them if they were added by mistake). Past residents and their records are kept, and nobody can be added to an archived building.
+- **Resident:** "Delete resident" (bottom of the resident page) is only for someone added by mistake. It is refused if the person has any fees, payments or complaints, so history is never lost. Check them out instead. When it is allowed it also removes their documents and their login.
+- **Utility bill:** "Cancel this bill" (Utility bills page) waives what is still owed for it. It is refused while anyone has paid towards it: reverse that payment first. You can then enter the corrected bill for the same period.
+- **Enquiry:** "Delete" removes a mistaken enquiry. One that became a resident is kept.
+- **Money, expenses and salaries** are never deleted: they are reversed or voided with a reason (see above).
+- **Floors, rooms, beds, fee plans, categories and similar lists** are archived, not erased: they disappear from the lists, but anything that already used them keeps working.
 
 ## Who can see what
 - **Owner**: everything, in every building.

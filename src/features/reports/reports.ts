@@ -53,23 +53,26 @@ export async function all<T>(
 const num = (v: unknown) => Number(v ?? 0);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
-/** Building names, and the residents (limited to the chosen building) in one fetch; reports reuse it for names and details. */
+/** Building names, and the residents in one fetch; reports reuse it for names and details. `residents` is limited to the
+ *  chosen building, `resident` is not: an old payment of a building can belong to someone who has moved to another one. */
 async function lookups(ctx: ReportContext, orderBy: "id" | "code" = "id") {
-  const [b, residents] = await Promise.all([
+  const [b, moved, everyone] = await Promise.all([
     ctx.supabase.from("buildings").select("id, name").eq("organization_id", ctx.orgId),
+    ctx.supabase.rpc("moved_resident_names", { p_org: ctx.orgId }),
     all((f, t) => {
-      let q = ctx.supabase
+      const q = ctx.supabase
         .from("residents")
         .select("id, code, full_name, phone, building_id, resident_type_id, status, join_date, left_on, archived_at")
         .eq("organization_id", ctx.orgId);
-      if (ctx.building) q = q.eq("building_id", ctx.building);
       return (orderBy === "code" ? q.order("code").order("id") : q.order("id")).range(f, t);
     }),
   ]);
+  const resident = new Map<string, { code: string | null; full_name: string; phone: string | null }>(everyone.map((x) => [x.id, x]));
+  for (const x of moved.data ?? []) if (!resident.has(x.id)) resident.set(x.id, { code: x.code, full_name: x.full_name, phone: null });
   return {
     building: new Map((b.data ?? []).map((x) => [x.id, x.name])),
-    resident: new Map(residents.map((x) => [x.id, x])),
-    residents,
+    resident,
+    residents: ctx.building ? everyone.filter((x) => x.building_id === ctx.building) : everyone,
   };
 }
 
@@ -77,7 +80,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "profit",
     title: "Profit by building",
-    description: "Money collected minus money spent, for each building. Salaries and costs that belong to no one building are on one shared line (owners only).",
+    description: "Collected minus spent, for each building.",
     usesRange: true,
     run: async (ctx) => {
       const { data, error } = await ctx.supabase.rpc("profit_by_building", { p_org: ctx.orgId, p_from: ctx.from, p_to: ctx.to });
@@ -92,7 +95,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "occupancy",
     title: "Occupancy and vacancy",
-    description: "Every bed with its status and who is in it today.",
+    description: "Beds and who is in them.",
     usesRange: false,
     async run(ctx) {
       const { building } = await lookups(ctx);
@@ -113,7 +116,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "residents",
     title: "Resident list",
-    description: "All residents with contact details, bed, and what they owe.",
+    description: "Contacts, bed and pending fees.",
     usesRange: false,
     async run(ctx) {
       const [{ building, residents }, types, beds, bals] = await Promise.all([
@@ -127,7 +130,7 @@ export const REPORTS: ReportDef[] = [
       const bed = new Map(beds.map((x) => [x.resident_id, `${x.room_label}-${x.bed_label}`]));
       const bal = new Map(bals.map((x) => [x.resident_id, x]));
       return {
-        columns: ["Code", "Name", "Phone", "Building", "Type", "Bed", "Status", "Joined", "Left", "Outstanding", "Advance credit", "Deposit held"],
+        columns: ["Code", "Name", "Phone", "Building", "Type", "Bed", "Status", "Joined", "Left", "Pending", "Advance", "Deposit"],
         rows: rows.map((r) => [r.code, r.full_name, r.phone, building.get(r.building_id) ?? "", typeName.get(r.resident_type_id) ?? "",
           bed.get(r.id) ?? "", r.status, r.join_date, r.left_on, bal.get(r.id)?.outstanding ?? 0, bal.get(r.id)?.credit ?? 0, bal.get(r.id)?.deposit_balance ?? 0]),
         note: `${rows.length} residents`,
@@ -136,8 +139,8 @@ export const REPORTS: ReportDef[] = [
   },
   {
     key: "dues",
-    title: "Unpaid dues and ageing",
-    description: "Every unpaid due as of today, oldest first, with days overdue.",
+    title: "Pending fees",
+    description: "Oldest first, with days overdue.",
     needs: "fees.view",
     usesRange: false,
     async run(ctx) {
@@ -149,20 +152,20 @@ export const REPORTS: ReportDef[] = [
       });
       const total = rows.reduce((s, r) => s + num(r.outstanding), 0);
       return {
-        columns: ["Resident code", "Resident", "Phone", "Building", "Item", "Due date", "Amount", "Adjustments", "Paid", "Outstanding", "Days overdue"],
+        columns: ["Resident code", "Resident", "Phone", "Building", "Item", "Due date", "Amount", "Adjustments", "Paid", "Pending", "Days overdue"],
         rows: rows.map((r) => {
           const p = resident.get(r.resident_id ?? "");
           return [p?.code, p?.full_name, p?.phone, building.get(r.building_id ?? "") ?? "", r.label, r.due_date, r.amount, r.adjustment, r.paid, r.outstanding,
             r.due_date && r.due_date < ctx.today ? daysBetween(r.due_date, ctx.today) : 0];
         }),
-        note: `${rows.length} unpaid dues, total outstanding ${total.toFixed(2)}`,
+        note: `${rows.length} fees, total pending ${total.toFixed(2)}`,
       };
     },
   },
   {
     key: "collections",
     title: "Collections",
-    description: "Every payment received in the period, by day and method. Reversed payments are listed but marked.",
+    description: "Payments received, by day and method.",
     needs: "fees.view",
     usesRange: true,
     async run(ctx) {
@@ -191,7 +194,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "expenses",
     title: "Expenses and spending",
-    description: "Expenses, salaries paid and advances given in the period (salaries and advances only when all buildings are selected).",
+    description: "Expenses, salaries and advances.",
     usesRange: true,
     async run(ctx) {
       const { building } = await lookups(ctx);
@@ -215,7 +218,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "payroll",
     title: "Payroll",
-    description: "Salaries paid by month, with advance recovery and net pay.",
+    description: "Salaries paid by month.",
     needs: "staff.view",
     usesRange: true,
     async run(ctx) {
@@ -236,7 +239,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "deposits",
     title: "Deposits held",
-    description: "Security deposit balance for every resident who has one.",
+    description: "Deposit of each resident.",
     needs: "fees.view",
     usesRange: false,
     async run(ctx) {
@@ -257,7 +260,7 @@ export const REPORTS: ReportDef[] = [
   {
     key: "repairs",
     title: "Inventory needing attention",
-    description: "Items marked needs repair, damaged or missing.",
+    description: "Needs repair, damaged or missing.",
     usesRange: false,
     async run(ctx) {
       const [{ building }, types, floors, rooms, areas, beds, items] = await Promise.all([

@@ -7,7 +7,7 @@
  * It NEVER stores pages, API replies, receipts or any resident / money data. Everything private always comes
  * from the server, so nothing about a person or a payment can be left behind on a shared phone.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `aashraya-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];

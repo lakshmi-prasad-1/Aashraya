@@ -51,7 +51,7 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
 
   return (
     <>
-      <PageHeader title="Team" subtitle="Owners see every building. Managers and staff logins only see the buildings you tick for them." />
+      <PageHeader title="Team" />
 
       <ul className="space-y-4">
         {members.map((m) => {
@@ -119,8 +119,8 @@ export default async function TeamPage({ params }: { params: Promise<{ slug: str
               <PhoneField label="Phone" name="phone" optional />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Login ID" name="loginId" required hint="A phone number or a username." />
-              <Field label="Temporary password" name="password" type="text" autoComplete="off" hint="They must change it at first sign-in." required />
+              <Field label="Login ID" name="loginId" required />
+              <Field label="Temporary password" name="password" type="text" autoComplete="off" required />
             </div>
             <div>
               <p className="mb-1 text-sm font-medium text-zinc-700">Buildings they can access</p>

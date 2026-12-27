@@ -163,3 +163,32 @@ export async function splitUtilityBill(_prev: FormState, formData: FormData): Pr
   revalidatePath(`/o/${slug}/fees`);
   return { success: "Done. Every resident now has their share as a due." };
 }
+
+/** Cancels a bill that was split by mistake: what is still owed for it is waived. Refused while anyone has paid towards it. */
+export async function voidUtilityBill(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = text(formData.get("slug"));
+  const bill = uuid.safeParse(formData.get("billId"));
+  const reason = z.string().trim().min(1, "Say why the bill is being cancelled").max(200, "Keep the reason under 200 characters").safeParse(formData.get("reason") ?? "");
+  if (!bill.success) return { error: "Invalid bill" };
+  if (!reason.success) return { error: reason.error.issues[0].message };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("void_utility_bill", { p_bill: bill.data, p_reason: reason.data });
+  if (error) return { error: error.code === "23503" ? "That bill no longer exists. Refresh the page." : dbError(error) };
+  revalidatePath(`/o/${slug}/utilities`);
+  revalidatePath(`/o/${slug}/fees`);
+  return { success: "Bill cancelled. Nothing is left to collect for it." };
+}
+
+/** Deletes an enquiry that was entered by mistake. One that became a resident is kept as the record of how they joined. */
+export async function deleteEnquiry(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = text(formData.get("slug"));
+  const enquiry = uuid.safeParse(formData.get("enquiryId"));
+  if (!enquiry.success) return { error: "Invalid enquiry" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_enquiry", { p_enquiry: enquiry.data });
+  if (error) return { error: error.code === "23503" ? "That enquiry no longer exists. Refresh the page." : dbError(error) };
+  revalidatePath(`/o/${slug}/enquiries`);
+  return { success: "Enquiry deleted" };
+}

@@ -30,7 +30,7 @@ export default async function RolesPage({ params }: { params: Promise<{ slug: st
 
   return (
     <>
-      <PageHeader title="Roles" subtitle="What each role can do. People only see buildings you give them." />
+      <PageHeader title="Roles" />
       <div className="space-y-4">
         {roles.map((r) => (
           <Card key={r.id}>
@@ -42,7 +42,7 @@ export default async function RolesPage({ params }: { params: Promise<{ slug: st
               {!r.is_owner && !["Manager", "Staff"].includes(r.name) ? <DeleteRoleForm slug={slug} roleId={r.id} /> : null}
             </div>
             {r.is_owner ? (
-              <p className="text-sm text-zinc-600">The owner can do everything in every building. This cannot be changed.</p>
+              <p className="text-sm text-zinc-600">The owner can do everything.</p>
             ) : (
               <RoleForm slug={slug} roleId={r.id} permissions={permissions} selected={byRole.get(r.id) ?? []} />
             )}
@@ -50,7 +50,6 @@ export default async function RolesPage({ params }: { params: Promise<{ slug: st
         ))}
         <Card>
           <h2 className="font-display text-xl font-medium text-zinc-900">Add a role</h2>
-          <p className="mb-4 mt-1 text-sm text-zinc-600">For example an Accountant who can see fees and record payments but not change buildings, or a Warden who handles residents and complaints.</p>
           <NewRoleForm slug={slug} permissions={permissions} />
         </Card>
       </div>

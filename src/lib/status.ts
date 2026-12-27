@@ -42,6 +42,11 @@ export const REQUEST_STATUS_TONE: Record<string, Tone> = {
   pending: "warn", approved: "good", declined: "bad",
 };
 
+/** Payments a resident sent for checking. */
+export const SUBMISSION_TONE: Record<string, Tone> = {
+  pending: "warn", approved: "good", rejected: "bad", withdrawn: "neutral",
+};
+
 /** A resident is either staying or has left. */
 export const RESIDENT_STATE_TONE: Record<string, Tone> = { staying: "brand", left: "neutral" };
 

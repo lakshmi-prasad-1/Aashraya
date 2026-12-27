@@ -60,6 +60,15 @@ for (const a of attachments) {
   fs.writeFileSync(dest, buf);
   manifest.files++; manifest.filesBytes += buf.length;
 }
+// the QR pictures of payment methods
+for (const a of JSON.parse(fs.readFileSync(path.join(dir, "public.payment_accounts.json"), "utf8")).filter((x) => x.qr_version && !x.archived_at)) {
+  const { data, error } = await admin.storage.from("payment-qr").download(`${a.qr_version}.jpg`);
+  if (error || !data) { console.error(`  could not download the QR picture of ${a.label}: ${error?.message}`); continue; }
+  const buf = Buffer.from(await data.arrayBuffer());
+  fs.mkdirSync(path.join(dir, "payment-qr"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "payment-qr", `${a.qr_version}.jpg`), buf);
+  manifest.files++; manifest.filesBytes += buf.length;
+}
 manifest.checksums = Object.fromEntries(tables.map((t) => [t, crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, `${t}.json`))).digest("hex")]));
 fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2));
 console.log(`\nBackup complete: ${dir}\n  ${tables.length} tables, ${manifest.files} files (${(manifest.filesBytes / 1048576).toFixed(1)} MB)`);

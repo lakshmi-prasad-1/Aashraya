@@ -4,9 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDate, formatMoney, formatMonth, monthBounds, todayIn } from "@/lib/format";
 import { isValidIsoDate, uuid } from "@/lib/validation";
 import { parseAmount } from "@/features/fees/parse";
-import { splitUtilityBill } from "@/features/growth/actions";
+import { splitUtilityBill, voidUtilityBill } from "@/features/growth/actions";
 import { UTILITY_KINDS, UTILITY_KIND_LABEL } from "@/features/growth/constants";
 import { Card, EmptyState, PageHeader, SectionTitle, TableCard, th, td } from "@/components/kit";
+import { InlineDisclosure } from "@/components/disclosure";
 import { ActionForm, Field, Select, SubmitButton } from "@/components/ui";
 
 export const metadata = { title: "Utility bills" };
@@ -25,7 +26,7 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
   const [buildings, rooms, bills] = await Promise.all([
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
     supabase.from("rooms").select("id, label, building_id").eq("organization_id", org.id).is("archived_at", null).order("label"),
-    supabase.from("utility_bills").select("id, building_id, room_id, kind, label, total_amount, period_start, period_end, due_on, split_mode, residents_count, created_at")
+    supabase.from("utility_bills").select("id, building_id, room_id, kind, label, total_amount, period_start, period_end, due_on, split_mode, residents_count, created_at, voided_at, void_reason")
       .eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
   ]);
   const buildingName = new Map((buildings.data ?? []).map((b) => [b.id, b.name]));
@@ -68,9 +69,9 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <PageHeader title="Utility bills" subtitle="Split an electricity, water or internet bill between the residents who stayed. Each person gets their share as a due." />
+      <PageHeader title="Utility bills" />
 
-      {!canSplit ? <p className="mb-6 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-700">You can see past bills here. Splitting a new bill needs permission to manage fees.</p> : (
+      {!canSplit ? <p className="mb-6 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-700">You cannot split new bills.</p> : (
         <Card>
           <h2 className="font-display text-xl font-medium text-zinc-900">1. Enter the bill</h2>
           <form method="get" className="mt-4 space-y-3">
@@ -87,13 +88,13 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
               <Select label="Kind of bill" name="kind" defaultValue={kind}>
                 {UTILITY_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
-              <Field label="Name on each resident's due" name="label" defaultValue={label} maxLength={80} required />
+              <Field label="Bill name" name="label" defaultValue={label} maxLength={80} required />
               <Field label={`Total bill (${org.currency})`} name="total" inputMode="decimal" defaultValue={sp.total ?? ""} required />
               <Field label="Bill period starts" name="start" type="date" defaultValue={start} required />
               <Field label="Bill period ends" name="end" type="date" defaultValue={end} required />
               <Field label="Residents must pay by" name="due" type="date" defaultValue={due} required />
               <Select label="How to split" name="mode" defaultValue={mode}>
-                <option value="by_days">By days stayed (fair for part-month residents)</option>
+                <option value="by_days">By days stayed</option>
                 <option value="equal">Equally between everyone who stayed</option>
               </Select>
             </div>
@@ -106,7 +107,7 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
 
       {preview && total?.ok ? (
         <>
-          <SectionTitle hint="Check the list. Nothing is saved until you confirm below.">2. Check the split</SectionTitle>
+          <SectionTitle>2. Check the split</SectionTitle>
           <TableCard>
             <table className="w-full text-sm">
               <thead><tr><th className={th}>Resident</th><th className={th}>Room</th><th className={`${th} text-right`}>Days</th><th className={`${th} text-right`}>Pays</th></tr></thead>
@@ -126,7 +127,7 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
             </table>
           </TableCard>
           {preview.length === 0 ? (
-            <div className="mt-4"><EmptyState icon="users" title="Nobody stayed there in that period">Change the dates or choose a different place.</EmptyState></div>
+            <div className="mt-4"><EmptyState icon="users" title="Nobody stayed there in that period" /></div>
           ) : (
             <Card className="mt-4">
               <p className="mb-3 text-sm text-zinc-700">
@@ -144,15 +145,28 @@ export default async function UtilitiesPage({ params, searchParams }: { params: 
 
       <SectionTitle>Bills already split</SectionTitle>
       {(bills.data ?? []).length === 0 ? (
-        <EmptyState icon="receipt" title="No utility bills split yet">Once you split a bill, it is listed here.</EmptyState>
+        <EmptyState icon="receipt" title="No utility bills split yet" />
       ) : (
         <TableCard>
           <table className="w-full text-sm">
             <thead><tr><th className={th}>Bill</th><th className={th}>Where</th><th className={th}>Period</th><th className={`${th} text-right`}>People</th><th className={`${th} text-right`}>Total</th></tr></thead>
             <tbody>
               {(bills.data ?? []).map((b) => (
-                <tr key={b.id}>
-                  <td className={td}>{b.label}<span className="block text-xs text-zinc-500">{UTILITY_KIND_LABEL[b.kind]}, split {b.split_mode === "by_days" ? "by days" : "equally"}</span></td>
+                <tr key={b.id} className={b.voided_at ? "bg-zinc-50 text-zinc-500" : undefined}>
+                  <td className={td}>
+                    <span className={b.voided_at ? "line-through" : undefined}>{b.label}</span>
+                    {b.voided_at ? <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs font-medium text-zinc-700">Cancelled</span> : null}
+                    <span className="block text-xs text-zinc-500">{UTILITY_KIND_LABEL[b.kind]}, split {b.split_mode === "by_days" ? "by days" : "equally"}{b.voided_at ? `. Cancelled: ${b.void_reason}` : ""}</span>
+                    {canSplit && !b.voided_at ? (
+                      <InlineDisclosure label="Cancel this bill">
+                        <ActionForm action={voidUtilityBill} hidden={{ slug, billId: b.id }} className="mt-2 max-w-sm space-y-2">
+                          <p className="text-xs text-zinc-600">Removes the pending amount. Reverse any payments first.</p>
+                          <Field label="Reason" name="reason" maxLength={200} required />
+                          <SubmitButton pendingText="Cancelling…">Cancel bill</SubmitButton>
+                        </ActionForm>
+                      </InlineDisclosure>
+                    ) : null}
+                  </td>
                   <td className={td}>{buildingName.get(b.building_id) ?? "-"}{b.room_id ? ` · Room ${roomLabel.get(b.room_id) ?? ""}` : ""}</td>
                   <td className={td}>{formatDate(b.period_start)} to {formatDate(b.period_end)}</td>
                   <td className={`${td} text-right`}>{b.residents_count}</td>

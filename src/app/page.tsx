@@ -5,6 +5,8 @@ import { getCurrentUser, getMyOrganizations } from "@/lib/auth/session";
 import { logout } from "@/app/login/actions";
 import { createClient } from "@/lib/supabase/server";
 import { Icon } from "@/components/icons";
+import { LogoMark } from "@/components/logo-mark";
+import { logoSrc } from "@/lib/branding/logo-url";
 import { Card, EmptyState } from "@/components/kit";
 
 export const metadata: Metadata = { title: "Choose your PG" };
@@ -56,7 +58,9 @@ export default async function Home() {
                   <li key={org.id}>
                     <Link href={`/o/${org.slug}`} className="group flex min-h-16 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-zinc-50 sm:px-6">
                       <span className="flex min-w-0 items-center gap-3">
-                        <Icon name="building" className="h-5 w-5 shrink-0 text-zinc-500" />
+                        {logoSrc("org", org.id, org.logo_updated_at)
+                          ? <LogoMark src={logoSrc("org", org.id, org.logo_updated_at)} className="h-10 w-10" />
+                          : <Icon name="building" className="h-5 w-5 shrink-0 text-zinc-500" />}
                         <span className="truncate font-semibold text-zinc-800">{org.name}</span>
                       </span>
                       <Icon name="chevron" className="h-5 w-5 shrink-0 text-zinc-400 group-hover:text-blue-700" />

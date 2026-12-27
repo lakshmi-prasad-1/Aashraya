@@ -22,15 +22,15 @@ export default async function ImportResidentsPage({ params }: { params: Promise<
       <PageHeader
         back={{ href: `/o/${slug}/residents`, label: "Residents" }}
         title="Import residents"
-        subtitle="Fill the template, save as CSV, upload. We check every row first. Nothing is saved until you press Import."
+       
         actions={<ButtonLink href={`/o/${slug}/residents/import/template`} variant="secondary" icon="download">Download template</ButtonLink>}
       />
       <p className="mb-4 text-sm leading-6 text-zinc-600">
         <span className="font-medium text-zinc-800">Columns:</span> Name (required), Phone, Alt phone, Guardian name, Guardian phone, Address, Join date, Type, Room, Bed, Notes.
-        Room and Bed must match a bed already set up in the building. Fees and deposits are added afterwards.
+        Create rooms and beds first.
       </p>
       {(buildings.data ?? []).length === 0 ? (
-        <EmptyState icon="building" title="Add a building first" action={{ label: "Add building", href: `/o/${slug}/buildings/new` }}>Residents are added to a building, so set one up before importing.</EmptyState>
+        <EmptyState icon="building" title="Add a building first" action={{ label: "Add building", href: `/o/${slug}/buildings/new` }} />
       ) : (
         <ImportForm slug={slug} buildings={buildings.data ?? []} types={types.data ?? []} />
       )}

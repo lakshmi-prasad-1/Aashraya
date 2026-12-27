@@ -69,6 +69,7 @@ try {
     [`/o/${slug}/buildings/${bId}`, "Smoke Resident", "building page (bed occupant shown)"],
     [`/o/${slug}/buildings/${bId}/inventory`, "Ceiling fan", "inventory"],
     [`/o/${slug}/residents`, "Smoke Resident", "residents list"],
+    [`/o/${slug}/reservations`, "Reserve a bed", "reservations"],
     [`/o/${slug}/residents/new`, "Company name", "add resident (custom field shown)"],
     [`/o/${slug}/residents/${res.id}`, "Smoke hostel fee", "resident page (dues)"],
     [`/o/${slug}/residents/${res.id}`, "R-000001", "resident page (receipt listed)"],
@@ -102,7 +103,9 @@ try {
   }
   for (const p of ["team", "settings"]) {
     const r = await get(`/o/${slug}/${p}`, mgr_c);
-    check(`manager is redirected away from /${p}`, r.status >= 300 && r.status < 400, String(r.status));
+    // Either a real HTTP redirect, or (since pages show a loading skeleton first) a redirect sent inside the stream with none of the page's content.
+    const streamed = r.status === 200 && r.text.includes(`NEXT_REDIRECT;replace;/o/${slug};`) && !r.text.includes("Save organization") && !/Invite|Add member/.test(r.text);
+    check(`manager is redirected away from /${p}`, (r.status >= 300 && r.status < 400) || streamed, String(r.status));
   }
   const mr = await get(`/o/${slug}/residents/${res.id}`, mgr_c);
   check("manager sees no 'Reverse' control (lacks payments.reverse)", !/>Reverse</.test(mr.text));

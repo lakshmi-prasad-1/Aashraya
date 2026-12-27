@@ -93,7 +93,7 @@ export default async function StaffPage({
     <>
       <PageHeader
         title="Staff"
-        subtitle="Staff, salaries and advances"
+       
         actions={
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show staff">
             {tab("active", "Active")}
@@ -125,7 +125,7 @@ export default async function StaffPage({
 
       <SectionTitle>{statusFilter === "left" ? "Staff who left" : statusFilter === "all" ? "All staff" : "Active staff"}</SectionTitle>
       {shown.length === 0 ? (
-        <EmptyState icon="users" title="No staff members">{statusFilter === "active" ? "Add your first staff member below." : "Nobody matches this filter."}</EmptyState>
+        <EmptyState icon="users" title="No staff members" />
       ) : (
         <TableCard>
           <table className="w-full text-left text-sm">
@@ -146,7 +146,7 @@ export default async function StaffPage({
                 const paidAmt = paidThisMonth.get(sid);
                 const advance = Number(s.advance_balance ?? 0);
                 const monthStatus =
-                  paidAmt !== undefined ? <Badge tone="good">Paid {formatMoney(paidAmt, org.currency)}</Badge> : <Badge tone="neutral">Unpaid</Badge>;
+                  paidAmt !== undefined ? <Badge tone="good">Paid {formatMoney(paidAmt, org.currency)}</Badge> : <Badge tone="neutral">Pending</Badge>;
                 return (
                   <tr key={sid} className="hover:bg-zinc-50">
                     <td className={td}>
@@ -200,7 +200,7 @@ export default async function StaffPage({
               </div>
               {buildings.length > 0 ? (
                 <fieldset>
-                  <legend className="mb-1 text-sm font-medium text-zinc-700">Buildings they work in (leave unticked for all buildings)</legend>
+                  <legend className="mb-1 text-sm font-medium text-zinc-700">Buildings (none = all)</legend>
                   <div className="flex flex-wrap gap-x-2 gap-y-1">
                     {buildings.map((b) => (
                       <label key={b.id} className="flex min-h-10 items-center gap-2 pr-3 text-sm">

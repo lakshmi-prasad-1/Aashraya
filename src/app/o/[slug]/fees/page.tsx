@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, todayIn } from "@/lib/format";
 import { ActionForm, Field, Select, SmallButton, SubmitButton } from "@/components/ui";
 import { ButtonLink, Card, EmptyState, PageHeader, SectionTitle, StatCard, th, td } from "@/components/kit";
-import { CycleFields } from "@/features/billing/billing-fields";
-import { describeCycle } from "@/features/billing/cycle";
+import { FeeAmountFields } from "@/features/billing/fee-amount-fields";
+import { describeCycle, SYSTEM_DEFAULT_RULE } from "@/features/billing/cycle";
 import { archiveFeePlan, createFeePlan } from "@/features/fees/actions";
 import { redirect } from "next/navigation";
 import { reminderMessage, whatsappLink } from "@/lib/whatsapp";
@@ -89,14 +89,13 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <PageHeader title="Fees" subtitle="Rent due, overdue, and fee plans" actions={<ButtonLink href={`/o/${slug}/billing`} variant="secondary">Billing rules</ButtonLink>} />
+      <PageHeader title="Fees" actions={<>{canRecord ? <ButtonLink href={`/o/${slug}/payments`} variant="secondary">Payments to check</ButtonLink> : null}<ButtonLink href={`/o/${slug}/billing`} variant="secondary">Billing rules</ButtonLink></>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon="rupee" label="Collected this month" value={formatMoney(collected, cur)} tone="good" />
-        <StatCard icon="receipt" label="Total outstanding" value={formatMoney(totalOutstanding, cur)} note={`Includes ${formatMoney(Number(ov.upcoming), cur)} not yet due`} />
+        <StatCard icon="receipt" label="Pending" value={formatMoney(totalOutstanding, cur)} note={`Upcoming ${formatMoney(Number(ov.upcoming), cur)}`} />
         <StatCard icon="alert" label="Overdue" value={formatMoney(overdueTotal, cur)} tone={overdueTotal > 0 ? "bad" : "default"} note={`${ov.overdue_residents} resident${ov.overdue_residents === 1 ? "" : "s"}`} />
-        <StatCard icon="wallet" label="Paid in advance" value={formatMoney(credit, cur)} />
+        <StatCard icon="wallet" label="Advance" value={formatMoney(credit, cur)} />
       </div>
-      <p className="mt-2 text-sm text-zinc-600">Deposits are tracked separately and are never counted as fee income.</p>
 
       <SectionTitle>Overdue by age</SectionTitle>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -110,8 +109,8 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
 
       <div className="mb-3 mt-8 flex flex-wrap items-end justify-between gap-3 first:mt-0">
         <div>
-          <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Who to follow up with</h2>
-          <p className="mt-1 text-sm text-zinc-600">The 50 residents with the most overdue.</p>
+          <h2 className="font-display text-xl font-medium tracking-tight text-zinc-900">Overdue residents</h2>
+          <p className="mt-1 text-sm text-zinc-600">Top 50</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden" role="group" aria-label="Sort by">
           {sortLink("amount", "Highest amount")}
@@ -119,7 +118,7 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
         </div>
       </div>
       {rows.length === 0 ? (
-        <EmptyState icon="checkCircle" title="No overdue rent.">Residents who fall behind will be listed here.</EmptyState>
+        <EmptyState icon="checkCircle" title="No overdue rent" />
       ) : (
         <>
           <ul className="space-y-3 sm:hidden">
@@ -129,7 +128,7 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
                   <Link className="inline-flex min-h-10 min-w-0 items-center font-medium text-blue-700 hover:underline" href={`/o/${slug}/residents/${row.id}`}>{row.r?.full_name ?? "Resident"}</Link>
                   <span className="shrink-0 pt-2 font-semibold tabular-nums text-red-700">{formatMoney(row.v.overdue, cur)}</span>
                 </div>
-                <p className="text-sm text-zinc-600">{[row.bName, `Oldest due ${formatDate(row.v.oldest)}`, `Owes ${formatMoney(row.v.owed, cur)} in all`].filter(Boolean).join(" · ")}</p>
+                <p className="text-sm text-zinc-600">{[row.bName, `Due since ${formatDate(row.v.oldest)}`, `Pending ${formatMoney(row.v.owed, cur)}`].filter(Boolean).join(" · ")}</p>
                 <div className="mt-3">{actions(row)}</div>
               </li>
             ))}
@@ -138,8 +137,8 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200">
                 <tr>
-                  <th className={th}>Resident</th><th className={th}>Building</th><th className={th}>Oldest due</th>
-                  <th className={`${th} text-right`}>Overdue</th><th className={`${th} text-right`}>Total owed</th>
+                  <th className={th}>Resident</th><th className={th}>Building</th><th className={th}>Due since</th>
+                  <th className={`${th} text-right`}>Overdue</th><th className={`${th} text-right`}>Pending</th>
                   <th className={`${th} print:hidden`}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -160,10 +159,10 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
         </>
       )}
 
-      <SectionTitle hint="Templates you assign to residents. Changing a plan later never changes fees already assigned.">Fee plans</SectionTitle>
+      <SectionTitle>Fee plans</SectionTitle>
       <Card>
         <ul className="divide-y divide-zinc-100">
-          {(plansRes.data ?? []).length === 0 ? <li className="py-2 text-sm text-zinc-600">No plans yet. You can also assign one-off custom fees directly on a resident.</li> : null}
+          {(plansRes.data ?? []).length === 0 ? <li className="py-2 text-sm text-zinc-600">No fee plans yet</li> : null}
           {(plansRes.data ?? []).map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
               <span className="min-w-40 font-medium">{p.name}</span>
@@ -180,12 +179,9 @@ export default async function FeesPage({ params, searchParams }: { params: Promi
         {canManage ? (
           <ActionForm action={createFeePlan} hidden={{ slug }} className="mt-3 space-y-3 border-t border-zinc-100 pt-4">
             <p className="text-sm font-medium text-zinc-800">New fee plan</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <FeeAmountFields amountName="amount" rule={SYSTEM_DEFAULT_RULE} currency={cur} />
+            <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Plan name" name="name" required placeholder="e.g. Yearly hostel fee" />
-              <Field label="Amount" name="amount" inputMode="decimal" required />
-              <CycleFields allowRule ruleSummary="set on the Billing rules page" defaultCycle="rule" />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Select label="For" name="service" defaultValue="stay"><option value="stay">Bed</option><option value="food">Food</option><option value="other">Other</option></Select>
               <Select label="Available in" name="buildingId" defaultValue="">
                 <option value="">All buildings</option>

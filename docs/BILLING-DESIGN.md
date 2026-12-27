@@ -10,7 +10,7 @@ resident. Defaults only exist so a new organization works on day one; they are n
 2. **Fee plan** (amount, and optionally its own cycle: "every 3 months", "one time")
 3. **Building billing rule** (this building's way of charging)
 4. **Organization billing rule** (the default for all buildings)
-5. **System default**: every 1 month, from the joining date, due on the first day of each period, full first period, full last period, no automatic extension. This equals how the app behaved before, so nothing changes for existing data.
+5. **System default**: every 1 month, from the joining date, due on the first day of each period, full first period, full last period, and the next bill is added 7 days before its period starts (none for a period that starts on or after the leaving date). How a fee is charged (one time, monthly, yearly) is never guessed: the person adding it must choose.
 
 ## Scenarios used to design and test it (the QA)
 

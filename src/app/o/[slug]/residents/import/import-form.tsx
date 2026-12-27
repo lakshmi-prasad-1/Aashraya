@@ -44,7 +44,7 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
           <Select label="Building" name="buildingId" required>
             {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>
-          <Select label="Type when the Type column is empty" name="defaultTypeId" required>
+          <Select label="Default type" name="defaultTypeId" required>
             {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
         </div>
@@ -55,7 +55,7 @@ export function ImportForm({ slug, buildings, types }: { slug: string; buildings
             onChange={() => { setMode(null); setBatchKey(crypto.randomUUID()); }}
             className="block w-full text-sm file:mr-3 file:rounded-lg file:border file:border-zinc-300 file:bg-white file:min-h-10 file:px-3 file:py-2"
           />
-          <span className="mt-1 block text-xs text-zinc-600">Up to 500 residents and 1 MB. In Excel use Save As, then CSV (Comma delimited).</span>
+          <span className="mt-1 block text-xs text-zinc-600">CSV, up to 500 residents, 1 MB</span>
         </label>
 
         <div className="flex flex-wrap items-center gap-3">

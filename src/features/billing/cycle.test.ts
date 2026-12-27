@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { describeCycle, describeDue, describeRule, ordinal, readAdvanced, readCycle, toOptions, toRuleRow } from "./cycle";
+import { describeCycle, describeDue, describeRule, feeMeaning, ordinal, readAdvanced, readCycle, toOptions, toRuleRow } from "./cycle";
 
 const form = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+
+describe("what a fee means in money", () => {
+  const money = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  it("says a total is a total, and shows the year for a repeating fee", () => {
+    expect(feeMeaning(80000, null, money)).toBe("₹80,000 in total, charged once.");
+    expect(feeMeaning(80000, { unit: "month", every: 1 }, money)).toBe("₹80,000 every month, which is ₹9,60,000 in a year.");
+    expect(feeMeaning(20000, { unit: "month", every: 3 }, money)).toBe("₹20,000 every 3 months, which is ₹80,000 in a year.");
+    expect(feeMeaning(80000, { unit: "year", every: 1 }, money)).toBe("₹80,000 every year.");
+    expect(feeMeaning(7000, { unit: "month", every: 1 }, money, false)).toContain("does not add the next bill");
+  });
+});
 
 describe("describing a cycle", () => {
   it("reads naturally", () => {
@@ -33,7 +44,8 @@ describe("reading the form", () => {
   it("reads a cycle", () => {
     expect(readCycle(form({ cycle: "every", cycleUnit: "week", cycleEvery: "2" }), true)).toEqual({ ok: true, cycle: "every", unit: "week", every: 2 });
     expect(readCycle(form({ cycle: "once" }), true)).toEqual({ ok: true, cycle: "once" });
-    expect(readCycle(form({}), true)).toEqual({ ok: true, cycle: "rule" });
+    expect(readCycle(form({ cycle: "rule" }), true)).toEqual({ ok: true, cycle: "rule" });
+    expect(readCycle(form({}), true).ok).toBe(false);   // never guessed
     expect(readCycle(form({ cycle: "rule" }), false).ok).toBe(false);
   });
   it("rejects nonsense", () => {

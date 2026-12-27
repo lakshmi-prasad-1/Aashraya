@@ -53,7 +53,7 @@ export async function finish(err) {
   // which left test organizations behind in the real project.
   for (const id of createdUsers) {
     const { error } = await admin.auth.admin.deleteUser(id);
-    if (error) console.error(`cleanup: could not delete user ${id}: ${error.message}`);
+    if (error && !/not found/i.test(error.message)) console.error(`cleanup: could not delete user ${id}: ${error.message}`);
   }
   for (const id of createdOrgs) {
     const { error } = await admin.from("organizations").delete().eq("id", id);

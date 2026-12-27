@@ -31,13 +31,13 @@ export function ResidentLoginPanel({ slug, residentId, suggested, active, login 
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="residentId" value={residentId} />
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Login ID" name="loginId" defaultValue={suggested} hint="Their phone number works well." required />
-              <Field label="Temporary password" name="password" type="text" autoComplete="off" hint="At least 8 characters. They change it at first sign-in." required />
+              <Field label="Login ID" name="loginId" defaultValue={suggested} required />
+              <Field label="Temporary password" name="password" type="text" autoComplete="off" hint="At least 8 characters" required />
             </div>
             <SubmitButton pendingText="Creating…">Create resident login</SubmitButton>
           </form>
         </PendingProvider>
-      ) : <p className="text-sm text-zinc-600">Only residents who are currently staying can get a login.</p>}
+      ) : <p className="text-sm text-zinc-600">Only current residents can have a login.</p>}
     </div>
   );
 }

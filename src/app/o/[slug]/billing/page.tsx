@@ -38,13 +38,9 @@ export default async function BillingRulesPage({ params }: { params: Promise<{ s
     <>
       <PageHeader
         title="Billing rules"
-        subtitle="How rent and fees are charged: how often, when each period starts, and the deadline to pay."
+       
         back={{ href: `/o/${slug}/fees`, label: "Fees" }}
       />
-      <p className="mb-6 max-w-3xl text-sm text-zinc-700">
-        Set one rule for the whole organization, and give any building its own rule if it charges differently. A rule applies to fees added
-        after you save it; fees already assigned keep the terms they were given. You can still change the terms of a single fee when you add it.
-      </p>
 
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-2">

@@ -21,10 +21,10 @@ export type RuleTerms = {
   initial_terms: number;
 };
 
-/** What an organization uses until its owner sets a rule (matches the database default: monthly from the joining date, due on the first day). */
+/** What an organization uses until its owner sets a rule (matches the database default: monthly from the joining date, due on the first day, next bill added 7 days ahead). */
 export const SYSTEM_DEFAULT_RULE: RuleTerms = {
   cycle_unit: "month", cycle_every: 1, period_anchor: "start_date", first_period: "full", due_basis: "period_start",
-  due_offset_days: 0, due_day_of_month: null, due_month_shift: 0, checkout_rule: "full_period", auto_extend_days: null, initial_terms: 1,
+  due_offset_days: 0, due_day_of_month: null, due_month_shift: 0, checkout_rule: "full_period", auto_extend_days: 7, initial_terms: 1,
 };
 
 export function ordinal(n: number): string {
@@ -37,6 +37,17 @@ export function ordinal(n: number): string {
 export function describeCycle(unit: string | null | undefined, every: number | null | undefined): string {
   if (!unit || !every) return "one time";
   return every === 1 ? `every ${unit}` : `every ${every} ${unit}s`;
+}
+
+const PER_YEAR: Record<string, number> = { day: 365, week: 52, month: 12, year: 1 };
+
+/** One sentence that makes a wrong choice easy to notice: "₹80,000 in total, charged once." or "₹80,000 every month, which is ₹9,60,000 in a year." */
+export function feeMeaning(amount: number, cycle: { unit: string; every: number } | null, money: (n: number) => string, continues = true): string {
+  if (!cycle) return `${money(amount)} in total, charged once.`;
+  const yearly = Math.round((amount * 100 * (PER_YEAR[cycle.unit] ?? 0)) / cycle.every) / 100;
+  const text = `${money(amount)} ${describeCycle(cycle.unit, cycle.every)}`;
+  const year = cycle.unit === "year" || cycle.every * (cycle.unit === "month" ? 1 : 0) >= 12 || !yearly ? "" : `, which is ${money(yearly)} in a year`;
+  return `${text}${year}.${continues ? "" : " Your billing rule does not add the next bill by itself."}`;
 }
 
 /** The deadline in words. */
@@ -84,10 +95,11 @@ export type CycleChoice =
 
 /** "Repeats": follow the rule / one time / every N days, weeks, months or years. */
 export function readCycle(get: Get, allowRule: boolean): CycleChoice {
-  const c = text(get, "cycle") || (allowRule ? "rule" : "every");
+  // no silent default: a total saved as "every month" is a twelve times mistake
+  const c = text(get, "cycle");
   if (c === "once") return { ok: true, cycle: "once" };
-  if (c === "rule") return allowRule ? { ok: true, cycle: "rule" } : { ok: false, error: "Choose how often the fee repeats" };
-  if (c !== "every") return { ok: false, error: "Choose how often the fee repeats" };
+  if (c === "rule") return allowRule ? { ok: true, cycle: "rule" } : { ok: false, error: "Choose how the fee is charged" };
+  if (c !== "every") return { ok: false, error: "Choose how the fee is charged" };
   const unit = text(get, "cycleUnit") as CycleUnit;
   if (!CYCLE_UNITS.includes(unit)) return { ok: false, error: "Choose days, weeks, months or years" };
   const every = wholeNumber(text(get, "cycleEvery"), 1, UNIT_MAX[unit], `Repeat every 1 to ${UNIT_MAX[unit]} ${unit}s`);

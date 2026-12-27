@@ -25,9 +25,15 @@ export async function GET(request: Request) {
   const extended = await admin.rpc("extend_fee_dues");
   // reminders for residents who are about to leave (or whose leaving date passed without a check-out)
   const exits = await admin.rpc("generate_exit_reminders");
+  // beds: expire holds nobody claimed, remind about arrivals, carry out planned moves, remind about stays that are ending
+  const reservations = await admin.rpc("process_reservations");
+  const moves = await admin.rpc("apply_due_moves");
+  const stayEnds = await admin.rpc("generate_stay_end_reminders");
+  for (const [name, r] of Object.entries({ reservations, moves, stayEnds })) if (r.error) console.error(`daily job: ${name} failed`, r.error.message);
   const pruned = await admin.rpc("prune_housekeeping");
   return NextResponse.json({
     ok: true, notificationsSent: data, duesAdded: extended.error ? null : extended.data,
-    exitReminders: exits.error ? null : exits.data, pruned: pruned.error ? null : pruned.data,
+    exitReminders: exits.error ? null : exits.data, reservations: reservations.error ? null : reservations.data,
+    movesDone: moves.error ? null : moves.data, stayEndReminders: stayEnds.error ? null : stayEnds.data, pruned: pruned.error ? null : pruned.data,
   });
 }

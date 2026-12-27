@@ -1,6 +1,7 @@
 // Audit follow-up browser checks: search UX, paging, global search, roles page, activity page, lock-out per visitor.
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-audit-ui.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -67,6 +68,7 @@ try {
   await po.getByLabel("Search residents").fill("ravi 101");
   await po.getByRole("button", { name: "Show", exact: true }).click();
   await po.waitForURL(/q=ravi\+101|q=ravi%20101/);
+  await po.locator('[data-loading="true"]').waitFor({ state: "detached" }); // the address changes while the skeleton is still showing
   check("typing 'ravi 101' (name + room) finds exactly one resident", JSON.stringify(await rows()) === JSON.stringify(["Ravi Kumar"]), JSON.stringify(await rows()));
   check("the page says what it searched for", (await po.getByText(/matching "ravi 101"/).count()) === 1);
   for (const [q, want] of [["98765 43210", ["Ravi Kumar"]], ["9876543210", ["Ravi Kumar"]], ["+919876543210", ["Ravi Kumar"]], ["3210", ["Ravi Kumar"]], ["room 102", ["Ravi Shankar"]], ["suresh", ["Ravi Kumar"]], ["bravo", ["Bhaskar Rao"]], ["R0001", ["Ravi Kumar"]]]) {
@@ -76,7 +78,7 @@ try {
   await go("%");
   check("a % in the search is just text (no results, no error)", (await po.getByText("No residents found").count()) === 1);
   await go("zzzz nothing");
-  check("a search with no match explains what to try", (await po.getByText(/Nothing matches/).count()) === 1);
+  check("a search with no match says so", (await po.getByText("No residents found").count()) === 1);
 
   // ---- paging ----------------------------------------------------------------------------------------------
   await po.goto(`${APP}/o/${slug}/residents?pageSize=50`);
@@ -143,6 +145,7 @@ try {
   await po.getByRole("heading", { name: "Accountant" }).waitFor({ state: "detached" });
   check("an unused role can be deleted from the page", (await admin.from("roles").select("id").eq("id", accRole)).data.length === 0);
   await pm.goto(`${APP}/o/${slug}/roles`);
+  await pm.waitForURL((u) => !u.pathname.endsWith("/roles"), { timeout: 15000 }).catch(() => {}); // the redirect is sent inside the stream
   check("a manager cannot open the roles page", !pm.url().endsWith("/roles"), pm.url());
 
   // ---- activity log ------------------------------------------------------------------------------------------
@@ -179,7 +182,8 @@ try {
     await pa.getByLabel("Login ID or phone number").fill(target);
     await pa.getByLabel("Password", { exact: true }).fill(`bad-${i}`);
     await pa.getByRole("button", { name: "Sign in" }).click();
-    await pa.getByText("Wrong login ID or password").waitFor();
+    // the fifth wrong password says the lock at once
+    await pa.getByText(i < 4 ? "Wrong login ID or password" : /Too many wrong attempts/).waitFor();
   }
   await pa.goto(`${APP}/login`);
   await pa.getByLabel("Login ID or phone number").fill(target);

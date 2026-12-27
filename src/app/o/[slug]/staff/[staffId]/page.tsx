@@ -208,7 +208,7 @@ export default async function StaffDetailPage({ params }: { params: Promise<{ sl
         </section>
 
         <section>
-          <SectionTitle hint="A raise never changes past salary payments.">Pay rate history</SectionTitle>
+          <SectionTitle>Pay rate history</SectionTitle>
           <Card>
             <ul className="divide-y divide-zinc-100 text-sm">
               {rates.map((r) => (

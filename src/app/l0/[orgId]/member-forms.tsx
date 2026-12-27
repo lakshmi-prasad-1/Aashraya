@@ -13,10 +13,10 @@ export function AddMemberForm({ orgId }: { orgId: string }) {
       </Select>
       <Field label="Full name" name="fullName" required />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Login ID" name="loginId" required hint="A phone number or a username." />
+        <Field label="Login ID" name="loginId" required />
         <PhoneField label="Phone" name="phone" optional />
       </div>
-      <Field label="Temporary password" name="password" type="text" autoComplete="off" required hint="They must change it at first sign-in." />
+      <Field label="Temporary password" name="password" type="text" autoComplete="off" required />
       <SubmitButton pendingText="Adding…">Add login</SubmitButton>
     </ActionForm>
   );

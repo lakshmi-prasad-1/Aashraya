@@ -219,11 +219,9 @@ export async function updateOrganization(_prev: FormState, formData: FormData): 
   const timezone = z.string().trim().min(1, "Choose a time zone").safeParse(formData.get("timezone"));
   const address = z.string().trim().max(200, "Address is too long (200 characters at most)").safeParse(formData.get("address") ?? "");
   const phone = z.string().trim().max(20, "Phone is too long").regex(/^[0-9+()\-\s]*$/, "Phone can have digits, spaces, + and - only").safeParse(formData.get("phone") ?? "");
-  const upiId = z.string().trim().toLowerCase().max(80).regex(/^([a-z0-9._-]{2,64}@[a-z][a-z0-9]{1,31})?$/, "UPI ID looks like name@bank").safeParse(formData.get("upiId") ?? "");
   const receiptNote = z.string().trim().max(300, "Receipt note is too long (300 characters at most)").safeParse(formData.get("receiptNote") ?? "");
   if (!address.success) return { error: address.error.issues[0].message };
   if (!phone.success) return { error: phone.error.issues[0].message };
-  if (!upiId.success) return { error: upiId.error.issues[0].message };
   if (!receiptNote.success) return { error: receiptNote.error.issues[0].message };
   if (!name.success) return { error: name.error.issues[0].message };
   if (!city.success) return { error: "City is too long" };
@@ -235,7 +233,7 @@ export async function updateOrganization(_prev: FormState, formData: FormData): 
   const { error } = await supabase.from("organizations")
     .update({
       name: name.data, city: city.data || null, currency: currency.data, timezone: timezone.data,
-      address: address.data || null, phone: phone.data || null, upi_id: upiId.data || null, receipt_note: receiptNote.data || null,
+      address: address.data || null, phone: phone.data || null, receipt_note: receiptNote.data || null,
     }).eq("id", orgId);
   if (error) return { error: dbError(error) };
   revalidatePath(`/o/${slug}`, "layout");

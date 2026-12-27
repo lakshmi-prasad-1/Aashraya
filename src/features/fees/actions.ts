@@ -23,7 +23,7 @@ export async function createFeePlan(_prev: FormState, formData: FormData): Promi
   const slug = String(formData.get("slug"));
   const name = z.string().trim().min(1, "Enter a plan name").max(80).safeParse(formData.get("name"));
   const amount = parseAmount(formData.get("amount"), true);
-  const cycle = readCycle((k) => formData.get(k) as string | null, true);
+  const cycle = readCycle((k) => formData.get(k) as string | null, false);
   const service = z.enum(["stay", "food", "other"]).safeParse(formData.get("service"));
   const buildingId = z.string().uuid().nullable().safeParse(formData.get("buildingId") || null);
   if (!name.success) return { error: name.error.issues[0].message };
@@ -82,9 +82,8 @@ export async function assignFee(_prev: FormState, formData: FormData): Promise<F
   // How often it repeats is always chosen here; the deadline, first/last period and extension come from the building's
   // billing rule unless "Change the billing terms" was ticked.
   const get = (k: string) => formData.get(k) as string | null;
-  const cycle = readCycle(get, true);
+  const cycle = readCycle(get, Boolean(planId.data));
   if (!cycle.ok) return { error: cycle.error };
-  if (!planId.data && cycle.cycle === "rule") { /* a custom fee may follow the building rule too */ }
   let advanced = null;
   if (get("customize") === "on") {
     const a = readAdvanced(get);
@@ -104,7 +103,35 @@ export async function assignFee(_prev: FormState, formData: FormData): Promise<F
   });
   if (error) return { error: dbError(error) };
   refresh(slug);
-  return { success: "Fee assigned and dues created" };
+  return { success: "Fee added" };
+}
+
+/** A fee that was saved with the wrong rhythm ("every month" instead of one total). Payments stay as they are. */
+export async function correctFeeCycle(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const id = uuid.safeParse(formData.get("assignmentId"));
+  const cycle = readCycle((k) => formData.get(k) as string | null, false);
+  if (!id.success) return { error: "Choose a fee" };
+  if (!cycle.ok) return { error: cycle.error };
+  const every = cycle.cycle === "every" ? cycle : null;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("correct_fee_cycle", { p_assignment: id.data, p_unit: (every?.unit ?? null) as string, p_every: (every?.every ?? null) as number });
+  if (error) return { error: dbError(error) };
+  refresh(String(formData.get("slug")));
+  revalidatePath("/me", "layout");
+  return { success: "Corrected. Payments stay as they were." };
+}
+
+export async function setFeeAuto(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const id = uuid.safeParse(formData.get("assignmentId"));
+  if (!id.success) return { error: "Choose a fee" };
+  const on = formData.get("on") === "1";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_fee_auto", { p_assignment: id.data, p_on: on });
+  if (error) return { error: dbError(error) };
+  refresh(String(formData.get("slug")));
+  return { success: on ? "Next bills are added automatically" : "Next bills are no longer added automatically" };
 }
 
 export async function renewAssignment(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -112,12 +139,12 @@ export async function renewAssignment(_prev: FormState, formData: FormData): Pro
   const slug = String(formData.get("slug"));
   const id = uuid.safeParse(formData.get("assignmentId"));
   const terms = z.coerce.number().int().min(1).max(60).safeParse(formData.get("terms"));
-  if (!id.success || !terms.success) return { error: "Choose how many terms to add (1 to 60)" };
+  if (!id.success || !terms.success) return { error: "Choose how many bills to add (1 to 60)" };
   const supabase = await createClient();
   const { error } = await supabase.rpc("renew_assignment", { p_assignment: id.data, p_terms: terms.data });
   if (error) return { error: dbError(error) };
   refresh(slug);
-  return { success: `${terms.data} more term(s) added` };
+  return { success: `${terms.data} more ${terms.data === 1 ? "bill" : "bills"} added` };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

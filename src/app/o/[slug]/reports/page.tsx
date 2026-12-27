@@ -56,7 +56,7 @@ export default async function ReportsPage({
 
   return (
     <>
-      <PageHeader title="Reports" subtitle="Pick a report. Download it for Excel." />
+      <PageHeader title="Reports" />
 
       <Card className="mb-6">
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
@@ -79,7 +79,7 @@ export default async function ReportsPage({
           <li key={r.key}>
             <Card className={`h-full ${selected?.key === r.key ? "ring-2 ring-blue-700" : ""}`}>
               <h2 className="font-display text-lg font-medium text-zinc-900">{r.title}</h2>
-              <p className="mt-1 text-sm leading-6 text-zinc-600">{r.description}{r.usesRange ? "" : " Shows today's position. Dates do not apply."}</p>
+              <p className="mt-1 text-sm leading-6 text-zinc-600">{r.usesRange ? "" : "As of today"}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <ButtonLink href={`/o/${slug}/reports?${query(r.key)}`} variant="secondary">View</ButtonLink>
                 <a href={`/o/${slug}/reports/export?${query(r.key)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50">Download CSV</a>

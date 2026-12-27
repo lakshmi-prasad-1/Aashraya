@@ -1,6 +1,7 @@
 // Integration + browser verification for Phase 6 (uploads, staff/salaries/advances, expenses/recurring).
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-phase6.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";

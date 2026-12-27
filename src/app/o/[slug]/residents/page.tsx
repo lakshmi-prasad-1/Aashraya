@@ -2,10 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatMoney, todayIn } from "@/lib/format";
+import { addDays, formatDate, formatMoney, todayIn } from "@/lib/format";
 import { parsePageNumber, parsePageSize, ROW_PAGE_SIZES } from "@/lib/pagination";
 import { ButtonLink, EmptyState, PageHeader, Pagination, TableCard, th } from "@/components/kit";
 import { Icon } from "@/components/icons";
+import { Avatar } from "@/components/avatar";
+import { photoSrc } from "@/lib/photos/photo-url";
 
 export const metadata = { title: "Residents" };
 
@@ -40,16 +42,18 @@ export default async function ResidentsPage({
     p_limit: pageSize, p_offset: offset, p_today: todayIn(org.timezone),
   });
 
-  const [searchRes, buildings, types, leaving] = await Promise.all([
+  const [searchRes, buildings, types, leaving, counts] = await Promise.all([
     searchPage((page - 1) * pageSize),
     supabase.from("buildings").select("id, name").eq("organization_id", org.id).is("archived_at", null).order("name"),
-    supabase.from("resident_types").select("id, name").eq("organization_id", org.id),
-    // people who have given notice (only on the first page of the default view, where it is useful)
+    supabase.from("resident_types").select("id, name, includes_stay, includes_food").eq("organization_id", org.id),
+    // people who have given notice, or whose agreed stay ends within 30 days (only on the first page of the default view, where it is useful)
     page === 1 && status === "active" && !q
-      ? supabase.from("residents").select("id, full_name, code, building_id, planned_leave_on")
-          .eq("organization_id", org.id).eq("status", "active").not("planned_leave_on", "is", null)
+      ? supabase.from("residents").select("id, full_name, code, planned_leave_on, stay_until")
+          .eq("organization_id", org.id).eq("status", "active").or(`planned_leave_on.not.is.null,stay_until.lte.${addDays(todayIn(org.timezone), 30)}`)
           .order("planned_leave_on").limit(8)
       : Promise.resolve({ data: null }),
+    // one small grouped count (a few rows), for the "staying now" strip under the title
+    supabase.rpc("resident_type_counts", { p_org: org.id, p_building: (buildingFilter || null) as string }),
   ]);
   const rows = searchRes.data ?? [];
   if (searchRes.error) console.error("residents list failed", searchRes.error);
@@ -68,11 +72,22 @@ export default async function ResidentsPage({
   const buildingName = new Map((buildings.data ?? []).map((b) => [b.id, b.name]));
   const typeName = new Map((types.data ?? []).map((t) => [t.id, t.name]));
 
+  // Group the resident types into three plain categories and add up the people in each.
+  const typeFlags = new Map((types.data ?? []).map((t) => [t.id, t]));
+  const present = { both: 0, stay: 0, food: 0 };
+  for (const c of counts.data ?? []) {
+    const t = c.resident_type_id ? typeFlags.get(c.resident_type_id) : undefined;
+    const n = Number(c.n);
+    if (!t || t.includes_stay) present[t?.includes_food ? "both" : "stay"] += n;
+    else present.food += n;
+  }
+  const presentAll = present.both + present.stay + present.food;
+  const scopeName = buildingFilter ? (buildingName.get(buildingFilter) ?? "This building") : "All buildings";
+
   const tab = (value: string, label: string) => (
     <Link href={href({ status: value })} aria-current={status === value ? "page" : undefined} prefetch={false}
       className={`inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors ${status === value ? "bg-white text-blue-700 shadow-sm" : "text-zinc-600 hover:text-zinc-900"}`}>{label}</Link>
   );
-  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
   const phoneLink = (phone: string | null, className: string) => (phone ? <a href={`tel:${phone}`} className={className}>{phone}</a> : null);
 
   return (
@@ -88,16 +103,39 @@ export default async function ResidentsPage({
         ) : null}
       />
 
+      {!counts.error ? (
+        <section aria-label={`Staying now in ${scopeName}`} className="mb-5">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">Staying now · {scopeName}</p>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {([
+              ["Total", presentAll],
+              ["Stay + Food", present.both],
+              ["Stay only", present.stay],
+              ["Food only", present.food],
+            ] as const).map(([label, n]) => (
+              <div key={label} className="rounded-xl border border-zinc-200 bg-white px-4 py-2.5">
+                <dt className="text-xs text-zinc-600">{label}</dt>
+                <dd className="text-xl font-semibold tabular-nums text-zinc-900">{n}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
       {(leaving.data ?? []).length > 0 ? (
-        <section aria-label="Leaving soon" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <h2 className="text-sm font-semibold text-amber-900">Leaving soon</h2>
+        <section aria-label="Leaving soon or stay ending" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <h2 className="text-sm font-semibold text-amber-900">Leaving soon or stay ending</h2>
           <ul className="mt-1 divide-y divide-amber-100 text-sm">
             {(leaving.data ?? []).map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 py-1.5">
                 <Link href={`/o/${slug}/residents/${r.id}`} className="font-medium text-zinc-900 underline-offset-2 hover:underline">{r.full_name} <span className="font-normal text-zinc-600">{r.code}</span></Link>
-                <span className={r.planned_leave_on! < todayIn(org.timezone) ? "font-semibold text-red-700" : "text-amber-900"}>
-                  {r.planned_leave_on! < todayIn(org.timezone) ? "Was due to leave " : "Leaves "}{formatDate(r.planned_leave_on)}
-                </span>
+                {r.planned_leave_on ? (
+                  <span className={r.planned_leave_on < todayIn(org.timezone) ? "font-semibold text-red-700" : "text-amber-900"}>
+                    {r.planned_leave_on < todayIn(org.timezone) ? "Was due to leave " : "Leaves "}{formatDate(r.planned_leave_on)}
+                  </span>
+                ) : (
+                  <Link href={`/o/${slug}/residents/${r.id}#stay`} className="text-amber-900 underline underline-offset-2">Stay {r.stay_until! <= todayIn(org.timezone) ? "ended" : "ends"} {formatDate(r.stay_until)}: extend</Link>
+                )}
               </li>
             ))}
           </ul>
@@ -108,7 +146,7 @@ export default async function ResidentsPage({
         {status !== "active" ? <input type="hidden" name="status" value={status} /> : null}
         <div className="relative w-full sm:w-96">
           <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input name="q" defaultValue={q} aria-label="Search residents" placeholder="Search name, phone, room, guardian, code…" className="min-h-11 w-full border bg-white py-2.5 pl-9 pr-3 text-base sm:text-sm" />
+          <input name="q" defaultValue={q} aria-label="Search residents" placeholder="Search" className="min-h-11 w-full border bg-white py-2.5 pl-9 pr-3 text-base sm:text-sm" />
         </div>
         <select name="building" defaultValue={buildingFilter} aria-label="Building" className="min-h-11 border bg-white px-2.5 py-2.5 text-base sm:text-sm">
           <option value="">All buildings</option>
@@ -123,14 +161,11 @@ export default async function ResidentsPage({
         </label>
         <div className="flex gap-1 rounded-lg bg-zinc-100 p-1 sm:ml-auto" role="group" aria-label="Resident status">{tab("active", "Current")}{tab("left", "Left")}{tab("all", "All")}</div>
       </form>
-      {!q ? <p className="-mt-2 mb-4 text-xs text-zinc-600">Tip: type several things together, like <b>ravi 101</b> (name and room) or the last digits of a phone number.</p> : null}
 
       {searchRes.error ? (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load residents. Please refresh.</p>
       ) : rows.length === 0 ? (
-        <EmptyState icon="users" title="No residents found" action={canManage && !q ? { label: "Add resident", href: `/o/${slug}/residents/new` } : undefined}>
-          {q || buildingFilter ? "Nothing matches. Try fewer words, a phone number, or a room number." : "Add your first resident, or import a spreadsheet of them."}
-        </EmptyState>
+        <EmptyState icon="users" title="No residents found" action={canManage && !q ? { label: "Add resident", href: `/o/${slug}/residents/new` } : undefined} />
       ) : (
         <TableCard>
           <table className="w-full text-left text-sm">
@@ -151,7 +186,7 @@ export default async function ResidentsPage({
                   <tr key={r.id} className="hover:bg-zinc-50">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">{initials(r.full_name)}</span>
+                        <Avatar name={r.full_name} src={photoSrc(r.id, r.photo_updated_at)} />
                         <div className="min-w-0">
                           <Link href={`/o/${slug}/residents/${r.id}`} prefetch={false} className="inline-flex min-h-10 items-center font-medium text-zinc-900 hover:text-blue-700 hover:underline sm:min-h-0">{r.full_name}</Link>
                           <div className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-600">
@@ -171,7 +206,7 @@ export default async function ResidentsPage({
                     {canSeeFees ? (
                       <td className="px-4 py-3 text-right">
                         {overdue > 0 ? <span className="font-semibold text-red-700">{formatMoney(overdue, org.currency)}</span> : <span className="text-zinc-500">–</span>}
-                        {upcoming > 0 ? <div className="mt-0.5 text-xs text-zinc-600">{formatMoney(upcoming, org.currency)} not yet due</div> : null}
+                        {upcoming > 0 ? <div className="mt-0.5 text-xs text-zinc-600">{formatMoney(upcoming, org.currency)} upcoming</div> : null}
                       </td>
                     ) : null}
                   </tr>

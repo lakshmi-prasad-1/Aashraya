@@ -4,6 +4,8 @@ import { getOrgContext } from "@/lib/auth/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, formatTimestamp } from "@/lib/format";
 import { PageHeader } from "@/components/kit";
+import { LogoMark } from "@/components/logo-mark";
+import { logoFor } from "@/lib/branding/logo-url";
 import { receiptWhatsAppUrl } from "@/lib/whatsapp";
 import { PrintButton } from "./print-button";
 import { loadReceipt } from "@/features/fees/receipt-data";
@@ -17,15 +19,15 @@ const actionLink = "inline-flex min-h-11 items-center justify-center rounded-lg 
 export default async function ReceiptPage({ params }: { params: Promise<{ slug: string; paymentId: string }> }) {
   const { slug, paymentId } = await params;
   if (!z.string().uuid().safeParse(paymentId).success) notFound();
-  const { org, can } = await getOrgContext(slug);
-  if (!(await can("fees.view"))) notFound();
   const supabase = await createClient();
-
-  const r = await loadReceipt(supabase, org.id, paymentId);
-  if (!r) notFound();
+  // the receipt is read while the organization loads; a receipt of another organization is simply not found
+  const [{ org, can }, r] = await Promise.all([getOrgContext(slug), loadReceipt(supabase, paymentId)]);
+  if (!(await can("fees.view"))) notFound();
+  if (!r || r.orgId !== org.id) notFound();
   const payment = r.payment;
   const advance = r.advance;
   const proof = r.proof;
+  const receiptLogo = logoFor({ id: org.id, at: org.logo_updated_at }, { id: payment.building_id, at: r.buildingLogoAt });
 
   // The resident's phone for the WhatsApp button. Not part of the receipt itself, so it is read separately.
   const { data: phoneRow } = payment.reversed_at ? { data: null } : await supabase.from("residents").select("phone").eq("id", payment.resident_id).maybeSingle();
@@ -60,6 +62,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
 
       <article className="rounded-xl border border-zinc-300 bg-white p-5 shadow-card sm:p-8 print:border-0 print:p-0 print:shadow-none">
         <header className="border-b border-zinc-300 pb-3 text-center">
+          {receiptLogo ? <LogoMark src={receiptLogo} className="mx-auto mb-2 h-14 w-14 !border-0" /> : null}
           <p className="font-display text-xl font-medium">{org.name}</p>
           <p className="text-sm text-zinc-600">{r.buildingName}{r.buildingAddress ?? r.org.address ? ` · ${r.buildingAddress ?? r.org.address}` : ""}</p>
           {r.org.phone ? <p className="text-sm text-zinc-600">Phone {r.org.phone}</p> : null}
@@ -85,7 +88,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ slug: 
             {r.lines.map((a) => (
               <tr key={a.dueId} className="border-b border-zinc-100"><td className="py-1.5">{a.label}</td><td className="text-right">{formatMoney(a.amount, org.currency)}</td></tr>
             ))}
-            {advance > 0 ? <tr className="border-b border-zinc-100"><td className="py-1.5">Advance (kept as credit)</td><td className="text-right">{formatMoney(advance, org.currency)}</td></tr> : null}
+            {advance > 0 ? <tr className="border-b border-zinc-100"><td className="py-1.5">Advance</td><td className="text-right">{formatMoney(advance, org.currency)}</td></tr> : null}
           </tbody>
           <tfoot><tr><td className="pt-2 font-semibold">Total received</td><td className="pt-2 text-right text-base font-semibold">{formatMoney(payment.amount, org.currency)}</td></tr></tfoot>
         </table>

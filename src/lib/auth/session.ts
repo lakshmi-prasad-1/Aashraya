@@ -12,16 +12,24 @@ export type CurrentUser = {
   status: string;
 };
 
-/** The signed-in user's profile, verified with the Auth server (not just the cookie). Cached per request. */
+/**
+ * The signed-in user's profile. Cached per request.
+ *
+ * The session token is checked by its signature and expiry (`getClaims`, no network call). The old `getUser()` asked the
+ * Auth server on every page, which cost a full round trip before any page data could load. Nothing is weakened by this:
+ * the database already trusts the same signed token for every row it returns (row-level security reads `auth.uid()` from
+ * it), and the profile lookup below still checks on every request that the account is active.
+ */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) return null;
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, login_id, full_name, must_change_password, is_platform_admin, status")
-    .eq("id", auth.user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   if (!profile || profile.status !== "active") return null;
@@ -56,7 +64,7 @@ export async function getMyOrganizations() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("org_members")
-    .select("organization_id, status, organizations(id, name, slug), roles(name, is_owner)")
+    .select("organization_id, status, organizations(id, name, slug, logo_updated_at), roles(name, is_owner)")
     .eq("profile_id", user.id)
     .eq("status", "active");
   return data ?? [];

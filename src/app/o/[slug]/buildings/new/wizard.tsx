@@ -18,7 +18,7 @@ import { Card } from "@/components/kit";
 
 type DraftRoom = { key: number; label: string; beds: number; categoryId: string };
 type DraftFloor = { key: number; label: string; rooms: DraftRoom[] };
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; bed_limit: number | null };
 
 const smallInput = "min-h-10 rounded-lg border border-zinc-300 bg-white px-2 text-sm";
 const smallButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50";
@@ -52,6 +52,8 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
     [floors, bedStyle],
   );
   const totals = layoutTotals(layout);
+  /** The most beds a room of this type can have. */
+  const bedLimit = (categoryId: string) => categories.find((c) => c.id === categoryId)?.bed_limit ?? LIMITS.bedsPerRoom;
 
   function generate() {
     if (floors.length > 0 && !window.confirm("Replace the current layout with a new starting layout?")) return;
@@ -147,7 +149,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
       <Card className="space-y-3">
         <h2 className="font-display text-xl font-medium text-zinc-900">2. Quick start <span className="font-sans text-sm font-normal text-zinc-500">(optional)</span></h2>
         <p className="text-sm text-zinc-600">
-          Enter rough numbers to fill in a starting layout. You can change any floor, room or bed below.
+          Fill a starting layout.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <NumberBox label="Floors" value={qFloors} onChange={setQFloors} />
@@ -175,7 +177,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
 
         {floors.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-center text-sm text-zinc-600">
-            No floors yet. Use Quick start above or press Add floor.
+            No floors yet
           </p>
         ) : null}
 
@@ -218,9 +220,9 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
                     aria-label="Number of beds"
                     type="number"
                     min={0}
-                    max={LIMITS.bedsPerRoom}
+                    max={bedLimit(r.categoryId)}
                     value={r.beds}
-                    onChange={(e) => updateRoom(f.key, r.key, { beds: Math.min(LIMITS.bedsPerRoom, Math.max(0, Number(e.target.value) || 0)) })}
+                    onChange={(e) => updateRoom(f.key, r.key, { beds: Math.min(bedLimit(r.categoryId), Math.max(0, Number(e.target.value) || 0)) })}
                     className={`${smallInput} w-20`}
                   />
                   <span className="text-sm text-zinc-600">beds</span>
@@ -228,7 +230,7 @@ export function BuildingWizard({ slug, categories }: { slug: string; categories:
                     <select
                       aria-label="Room type"
                       value={r.categoryId}
-                      onChange={(e) => updateRoom(f.key, r.key, { categoryId: e.target.value })}
+                      onChange={(e) => updateRoom(f.key, r.key, { categoryId: e.target.value, beds: categories.find((c) => c.id === e.target.value)?.bed_limit ?? r.beds })}
                       className={`${smallInput} min-w-32 flex-1`}
                     >
                       <option value="">Type…</option>

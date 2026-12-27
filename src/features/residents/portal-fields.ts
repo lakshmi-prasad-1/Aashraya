@@ -34,6 +34,7 @@ export const RESIDENT_PORTAL_SECTIONS = [
   { key: "section:complaints", label: "Complaints and maintenance", defaultVisible: true },
   { key: "section:documents", label: "Resident documents", defaultVisible: false },
   { key: "section:announcements", label: "Notices and announcements", defaultVisible: true },
+  { key: "section:mess", label: "Food menu", defaultVisible: true },
   { key: "section:bed_changes", label: "Room/bed change requests", defaultVisible: true },
 ] as const;
 

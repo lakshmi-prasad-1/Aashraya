@@ -1,6 +1,7 @@
 // Real-browser walk through the main flow using the actual forms and server actions, against a RUNNING app.
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/e2e-golden-path.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -65,10 +66,10 @@ try {
   });
 
   await step("add rooms to a floor from the building page", async () => {
-    await page.getByText("Add rooms or an area to this floor").first().click();
-    await page.getByLabel("How many rooms").first().fill("2");
     await page.getByRole("button", { name: "Add rooms" }).first().click();
-    await page.getByText("Saved").first().waitFor();
+    await page.getByLabel("How many rooms").fill("2");
+    await page.getByRole("dialog").getByRole("button", { name: "Add rooms" }).click();
+    await page.getByText("Rooms added").waitFor();
     await page.reload();
     const body = await page.locator("main").innerText();
     if (!/8\s*rooms/.test(body)) throw new Error("expected 8 rooms: " + body.slice(0, 250));
@@ -119,15 +120,16 @@ try {
     await page.getByText(/Phone numbers can only have digits/).waitFor();
   });
 
-  await step("assign a custom monthly fee of 6000 for 2 terms (period defaults to monthly)", async () => {
+  await step("assign a custom monthly fee of 6000 for 2 terms", async () => {
     await page.goto(residentUrl);
     await page.locator("summary", { hasText: "Add fee" }).click(); // the fee form is collapsed until opened
     const form = page.locator("form", { has: page.getByRole("button", { name: "Add fee" }) });
     await form.locator('input[name="label"]').fill("E2E hostel fee");
     await form.locator('input[name="amount"]').fill("6000");
+    await form.getByLabel("How is it charged?").selectOption("month:1");
     await form.locator('input[name="terms"]').fill("2");
     await form.getByRole("button", { name: "Add fee" }).click();
-    await page.getByText("Fee assigned and dues created").waitFor();
+    await page.getByText("Fee added").waitFor();
     await page.reload();
     const rows = await page.locator("table", { hasText: "Adjusted" }).locator("tbody tr", { hasText: "E2E hostel fee - " }).count();
     if (rows !== 2) throw new Error(`expected 2 monthly dues, saw ${rows}`);
@@ -174,11 +176,11 @@ try {
   await step("check-out is refused while money is owed (real error alert, not static text)", async () => {
     await page.getByRole("button", { name: "Check out", exact: true }).last().click();
     await page.getByRole("dialog").getByRole("button", { name: "Check out" }).click(); // in-page confirmation
-    await page.getByRole("alert").filter({ hasText: /still owes/ }).waitFor();
+    await page.getByRole("alert").filter({ hasText: /fees pending/ }).waitFor();
   });
 
   await step("check-out with a waiver and reason succeeds, resident is marked Left", async () => {
-    await page.getByLabel("Waive whatever is still owed").check();
+    await page.getByLabel("Waive pending fees").check();
     await page.getByLabel("Reason for waiving").fill("settled outside the system");
     await page.getByRole("button", { name: "Check out", exact: true }).last().click();
     await page.getByRole("dialog").getByRole("button", { name: "Check out" }).click(); // in-page confirmation

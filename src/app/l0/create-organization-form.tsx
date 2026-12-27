@@ -25,10 +25,10 @@ export function CreateOrganizationForm() {
         <legend className="mb-1 text-sm font-medium text-zinc-900">First owner login</legend>
         <Field label="Owner name" name="ownerName" required />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Login ID" name="ownerLoginId" required hint="A phone number or a username." />
+          <Field label="Login ID" name="ownerLoginId" required />
           <PhoneField label="Phone" name="ownerPhone" optional />
         </div>
-        <Field label="Temporary password" name="ownerPassword" type="text" autoComplete="off" hint="They must change it at first sign-in." required />
+        <Field label="Temporary password" name="ownerPassword" type="text" autoComplete="off" required />
       </fieldset>
 
       <SubmitButton pendingText="Adding…">Add organization</SubmitButton>

@@ -71,10 +71,9 @@ export function MyProfile({ fields }: { fields: ResidentPortalField[] }) {
   const editableFields = fields.filter((field) => field.editable);
 
   return (
-    <Card className="mt-7">
+    <Card className="mb-8">
       <div>
         <h2 id="my-profile-heading" className="font-display text-xl font-medium tracking-tight text-zinc-900">My details</h2>
-        <p className="mt-1 text-sm text-zinc-600">These come from your resident record.</p>
       </div>
 
       {fields.length > 0 ? (
@@ -91,7 +90,7 @@ export function MyProfile({ fields }: { fields: ResidentPortalField[] }) {
         </dl>
       ) : (
         <p className="mt-4 rounded-lg bg-zinc-50 px-3 py-3 text-sm text-zinc-600">
-          Your property has not shared profile fields yet. Please contact the property team if you need help.
+          No details yet
         </p>
       )}
 

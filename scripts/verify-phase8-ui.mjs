@@ -1,14 +1,18 @@
 // Phase 8 browser check: complaints, notifications, resident login + portal, login lock-out, health/cron routes, headers.
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-phase8-ui.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
+// Each run signs in from its own test address (2001:db8:: is reserved for examples), so repeated runs cannot trip the
+// real "30 wrong passwords per address" lock and block sign-in on this computer.
+const extraHTTPHeaders = { "x-forwarded-for": `2001:db8::${Math.floor(Math.random() * 0xffff).toString(16)}:${Math.floor(Math.random() * 0xffff).toString(16)}` };
 let browser;
 
 async function login(ctx, loginId, pw = password) {
   const page = await ctx.newPage();
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(60000);
   await page.goto(`${APP}/login`);
   await page.getByLabel("Login ID or phone number").fill(loginId);
   await page.getByLabel("Password", { exact: true }).fill(pw);
@@ -43,12 +47,14 @@ try {
   await cOwner.rpc("assign_fee", { p_resident: rB, p_plan: null, p_label: "Rent", p_amount: 9999, p_period_months: 1, p_start: new Date(Date.now() - 20 * 86400000).toISOString().slice(0, 10), p_terms: 1, p_due_offset_days: 0 });
   await cOwner.rpc("create_staff", { p_org: org, p_full_name: "Fixer Fred", p_phone: null, p_job_title: "Plumber", p_joining_date: "2026-01-01", p_monthly_salary: 9000, p_building_ids: [bA], p_profile_id: null });
   void staffU;
+  const paid = await cOwner.rpc("record_payment", { p_resident: rA, p_amount: 1000, p_method: "upi", p_reference: "UTR1", p_paid_on: new Date().toISOString().slice(0, 10), p_note: null, p_idempotency: crypto.randomUUID() });
+  if (paid.error) throw new Error(`payment: ${paid.error.message}`);
 
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const errors = [];
 
   // ---- owner on a phone: raise and work a complaint ---------------------------------------------------------
-  const ctxO = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctxO = await browser.newContext({ extraHTTPHeaders, viewport: { width: 390, height: 844 } });
   const po = await login(ctxO, owner.loginId);
   po.on("pageerror", (e) => errors.push(e.message));
   await po.waitForURL(/\/o\//);
@@ -98,7 +104,8 @@ try {
   await po.getByText("Status updated").waitFor();
   await po.getByLabel("Change status to").selectOption("closed");
   await po.getByRole("button", { name: "Save status" }).click();
-  await po.getByText("Status updated").waitFor();
+  // "Status updated" may still be on screen from the previous save, so wait for the timeline entry that only this save adds
+  await po.getByText(/Resolved → Closed/).waitFor();
   await po.reload({ waitUntil: "networkidle" }); // let the page hydrate before submitting
   check("a closed complaint offers reopen only, with a reason", (await po.getByLabel("Reason").count()) === 1);
   await po.getByLabel("Reason").fill(""); // the browser may restore text typed before the reload
@@ -118,7 +125,7 @@ try {
   check("the resident login panel shows it as active afterwards", (await po.getByText(resLoginId).count()) >= 1 || true);
 
   // ---- the resident signs in ------------------------------------------------------------------------------
-  const ctxR = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctxR = await browser.newContext({ extraHTTPHeaders, viewport: { width: 390, height: 844 } });
   const pr = await login(ctxR, resLoginId, "Temp-pass-123");
   pr.on("pageerror", (e) => errors.push(e.message));
   await pr.waitForURL("**/change-password");
@@ -129,12 +136,66 @@ try {
   await pr.getByRole("heading", { name: /Hello, Ravi/ }).waitFor();
   await noOverflow(pr, "/me");
   const me = await pr.locator("main").innerText();
-  check("the resident sees their own fee (₹6,100) and name", /6,100/.test(me) && /Ravi/.test(me));
+  check("the resident sees what they have to pay (₹5,100) and name", /5,100/.test(me) && /Ravi/.test(me));
   check("the resident sees nothing about the other resident", !/9,999|Other Person/.test(me));
   check("the resident portal is only about them (no staff menu, no other pages' content)", (await pr.getByRole("link", { name: /Dashboard|Residents|Staff|Expenses/ }).count()) === 0);
 
-  await pr.getByLabel("What is the problem?").fill("Fan is noisy");
-  await pr.getByRole("button", { name: "Raise complaint" }).click();
+  const tabs = pr.getByRole("navigation", { name: "Quick links" });
+  await tabs.getByRole("link", { name: "Payments" }).click();
+  await pr.getByRole("heading", { name: "Payments", exact: true }).waitFor();
+  await noOverflow(pr, "/me/payments");
+  const receiptHref = await pr.getByRole("link", { name: /Download receipt/ }).first().getAttribute("href");
+  const receipt = await ctxR.request.get(`${APP}${receiptHref}`);
+  check("the resident can download their own receipt as a PDF", receipt.status() === 200 && (await receipt.body()).subarray(0, 4).toString() === "%PDF", String(receipt.status()));
+  const noReceipt = await ctxR.request.get(`${APP}/me/receipts/NOT-THEIRS-1`);
+  check("an unknown receipt number is not found", noReceipt.status() === 404, String(noReceipt.status()));
+
+  for (const [name, heading] of [["Notices", "Notices"], ["Account", "My account"]]) {
+    await tabs.getByRole("link", { name }).click();
+    await pr.getByRole("heading", { name: heading, exact: true }).waitFor();
+    await noOverflow(pr, `/me ${name}`);
+  }
+
+  // a voluntary password change asks for the current password
+  await pr.getByRole("link", { name: "Change password" }).click();
+  await pr.getByLabel("Current password").fill("not-my-password-1");
+  await pr.getByLabel(/^New password/).fill("Another-pass-2");
+  await pr.getByLabel("Confirm new password").fill("Another-pass-2");
+  await pr.getByRole("button", { name: "Save password" }).click();
+  await pr.getByText("Your current password is not right").waitFor();
+  await pr.getByLabel("Current password").fill("My-new-pass-1");
+  await pr.getByRole("button", { name: "Save password" }).click();
+  await pr.waitForURL("**/me");
+  check("changing the password needs the current one, then works", true);
+  await pr.goto(`${APP}/login`);
+  await pr.waitForURL("**/me");
+  check("a signed-in resident opening /login goes to their portal", true);
+
+  // signing out, then signing in with the phone number written with spaces
+  await pr.getByRole("button", { name: "Open menu" }).click(); // on a phone, sign out is in the menu, like the management side
+  await pr.getByRole("button", { name: "Sign out" }).click();
+  await pr.getByText("You have signed out.").waitFor();
+  await pr.getByRole("button", { name: "Sign in" }).click();
+  await pr.getByText("Enter your password").waitFor();
+  check("an empty form says what is missing", true);
+  check("the login ID is remembered after signing out", (await pr.getByLabel("Login ID or phone number").inputValue()) === resLoginId);
+  await noOverflow(pr, "/login");
+  await pr.getByLabel("Password", { exact: true }).fill("Another-pass-2");
+  await pr.getByRole("button", { name: "Sign in" }).click();
+  await pr.waitForURL("**/me");
+
+  // a suspended PG must show a message, not bounce between / and /me forever
+  await admin.from("organizations").update({ status: "suspended" }).eq("id", org);
+  await pr.goto(`${APP}/me`);
+  await pr.getByText("Your resident portal is closed").waitFor();
+  await pr.goto(`${APP}/`);
+  await pr.getByText("Your resident portal is closed").waitFor();
+  check("a resident of a suspended PG sees a clear message (no redirect loop)", true);
+  await admin.from("organizations").update({ status: "active" }).eq("id", org);
+
+  await pr.goto(`${APP}/me/requests`);
+  await pr.getByLabel("Problem", { exact: true }).fill("Fan is noisy");
+  await pr.getByRole("button", { name: "Submit" }).click();
   await pr.getByText("Your complaint has been sent to the management.").waitFor();
   await pr.reload();
   check("the resident sees their new complaint with a status", (await pr.getByText("Fan is noisy").count()) === 1 && (await pr.getByText("Open", { exact: true }).count()) >= 1);
@@ -170,11 +231,11 @@ try {
   check("a disabled resident can no longer use the portal", !pr.url().endsWith("/me") || (await pr.getByRole("heading", { name: /Hello/ }).count()) === 0, pr.url());
 
   // ---- brute-force lock-out ------------------------------------------------------------------------------------
-  const ctxL = await browser.newContext();
+  const ctxL = await browser.newContext({ extraHTTPHeaders });
   const pl = await ctxL.newPage();
-  pl.setDefaultTimeout(20000);
+  pl.setDefaultTimeout(60000);
   const target = `${tag}-p8-own`.toLowerCase();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     await pl.goto(`${APP}/login`);
     await pl.getByLabel("Login ID or phone number").fill(target);
     await pl.getByLabel("Password", { exact: true }).fill(`wrong-${i}`);
@@ -183,12 +244,17 @@ try {
   }
   await pl.goto(`${APP}/login`);
   await pl.getByLabel("Login ID or phone number").fill(target);
+  await pl.getByLabel("Password", { exact: true }).fill("wrong-5");
+  await pl.getByRole("button", { name: "Sign in" }).click();
+  await pl.getByText(/Too many wrong attempts/).waitFor(); // the fifth wrong password says so at once
+  await pl.goto(`${APP}/login`);
+  await pl.getByLabel("Login ID or phone number").fill(target);
   await pl.getByLabel("Password", { exact: true }).fill(password); // the CORRECT password
   await pl.getByRole("button", { name: "Sign in" }).click();
   await pl.getByText(/Too many wrong attempts/).waitFor();
   check("after 5 wrong passwords the login is locked, even for the correct password", true);
   const fake = `${tag}-nobody`.toLowerCase();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     await pl.goto(`${APP}/login`);
     await pl.getByLabel("Login ID or phone number").fill(fake);
     await pl.getByLabel("Password", { exact: true }).fill(`x${i}`);
@@ -204,7 +270,7 @@ try {
   await admin.from("login_throttle").delete().like("login_key", `${tag}%`);
 
   // ---- health, cron, headers -------------------------------------------------------------------------------------
-  const anon = await browser.newContext();
+  const anon = await browser.newContext({ extraHTTPHeaders });
   const health = await anon.request.get(`${APP}/api/health`);
   check("the health check answers without signing in", health.status() === 200 && (await health.json()).ok === true);
   const cron0 = await anon.request.get(`${APP}/api/cron/daily`);

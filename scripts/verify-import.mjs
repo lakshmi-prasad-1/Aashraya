@@ -1,6 +1,7 @@
 // Phase 7 check: bulk resident import (database rules + browser flow).
 // Usage: APP_URL=http://localhost:3100 node --env-file=.env.local scripts/verify-import.mjs
 import { chromium } from "playwright";
+import "./_playwright-ready.mjs";
 import { admin, check, finish, makeOrg, makeUser, addMember, signIn, password, tag } from "./lib/harness.mjs";
 
 const APP = process.env.APP_URL ?? "http://localhost:3100";
@@ -28,7 +29,7 @@ try {
   const { data: types2 } = await cOwner2.from("resident_types").select("id").eq("organization_id", org2);
   const { data: beds } = await cOwner.from("bed_directory").select("bed_id, room_label, bed_label").eq("building_id", bA);
   const bed = (r, b) => beds.find((x) => x.room_label === r && x.bed_label === b).bed_id;
-  const row = (name, extra = {}) => ({ full_name: name, phone: "9000000000", alt_phone: "", guardian_name: "", guardian_phone: "", address: "", notes: "", join_date: "2027-01-05", resident_type_id: stayFood, bed_id: "", ...extra });
+  const row = (name, extra = {}) => ({ full_name: name, phone: "9000000000", alt_phone: "", guardian_name: "", guardian_phone: "", address: "", notes: "", join_date: "2026-01-05", resident_type_id: stayFood, bed_id: "", ...extra });
   const count = async () => (await admin.from("residents").select("id", { count: "exact", head: true }).eq("organization_id", org)).count;
 
   // ---- success path -------------------------------------------------------------------------------------------
@@ -36,9 +37,9 @@ try {
   const ok = await cOwner.rpc("import_residents", { p_building: bA, p_key: k1, p_rows: [row("One", { bed_id: bed("101", "A") }), row("Two", { bed_id: bed("101", "B") }), row("Three")] });
   check("import saves all rows and returns the count", ok.data === 3 && !ok.error, ok.error?.message);
   const { data: made } = await admin.from("residents").select("code, full_name, join_date").eq("organization_id", org).order("code");
-  check("residents get sequential codes and the given join date", made.map((r) => r.code).join() === "R0001,R0002,R0003" && made[0].join_date === "2027-01-05", JSON.stringify(made));
+  check("residents get sequential codes and the given join date", made.map((r) => r.code).join() === "R0001,R0002,R0003" && made[0].join_date === "2026-01-05", JSON.stringify(made));
   const { data: stays } = await admin.from("stays").select("bed_id, start_date").eq("organization_id", org);
-  check("beds were assigned from the file (2 stays starting on the join date)", stays.length === 2 && stays.every((s) => s.start_date === "2027-01-05"));
+  check("beds were assigned from the file (2 stays starting on the join date)", stays.length === 2 && stays.every((s) => s.start_date === "2026-01-05"));
 
   // ---- once only ----------------------------------------------------------------------------------------------
   const again = await cOwner.rpc("import_residents", { p_building: bA, p_key: k1, p_rows: [row("Dup")] });
@@ -96,8 +97,8 @@ try {
 
   const csv = [
     "Name,Phone,Join date,Type,Room,Bed",
-    "Browser Good 1,9111111101,10/02/2027,,102,A",
-    "Browser Good 2,9111111102,2027-02-11,Food only,,",
+    "Browser Good 1,9111111101,10/02/2026,,102,A",
+    "Browser Good 2,9111111102,2026-02-11,Food only,,",
     ",9111111103,,,,",
     "Browser Bad Bed,9111111104,,,101,A",
     "Browser Good 3,9111111105,,,,",
@@ -125,7 +126,7 @@ try {
   await page.getByRole("status").getByText(/Imported 3 residents \(2 rows skipped\)/).waitFor();
   const { data: imported } = await admin.from("residents").select("full_name, join_date").eq("organization_id", org).ilike("full_name", "Browser Good%").order("full_name");
   check("a double click imports each valid row exactly once", imported.length === 3, imported.map((r) => r.full_name).join());
-  check("dd/mm/yyyy join date was read correctly", imported[0].join_date === "2027-02-10", imported[0].join_date);
+  check("dd/mm/yyyy join date was read correctly", imported[0].join_date === "2026-02-10", imported[0].join_date);
   const { data: bedCheck } = await admin.from("bed_directory").select("resident_name").eq("building_id", bA).eq("room_label", "102").eq("bed_label", "A");
   check("the bed from the file is now occupied", bedCheck[0].resident_name === "Browser Good 1");
 

@@ -11,6 +11,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // A test build can go to its own folder (NEXT_DIST_DIR=.next-test), so it never disturbs a running server. Normally .next.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   async headers() {
     return [
@@ -22,6 +24,10 @@ const nextConfig: NextConfig = {
   // Cache Components is intentionally OFF: this app is per-user, permission-scoped and financial,
   // so every page renders dynamically and nothing is cached across users.
   experimental: {
+    // Pages you opened a moment ago open again at once from the browser's memory instead of being fetched again.
+    // Saving anything clears this, so a changed number is never shown stale; only changes made by someone else
+    // in the last half minute can be missed, and a refresh shows them.
+    staleTimes: { dynamic: 30 },
     serverActions: {
       bodySizeLimit: "6mb",
     },

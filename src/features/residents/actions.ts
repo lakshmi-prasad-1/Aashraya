@@ -8,8 +8,15 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { dbError } from "@/lib/db-error";
 import { saveAttachment } from "@/lib/storage/attachments";
+import { deleteAccount } from "@/lib/auth/accounts";
+import { deletePhotoFile, processPhoto, savePhoto } from "@/lib/photos/resident-photo";
 import { validateUploadedFile } from "@/lib/storage/validation";
 import { isoDate, uuid } from "@/lib/validation";
+import { todayIn } from "@/lib/format";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import type { Json } from "@/lib/supabase/database.types";
+import { parseAmount } from "@/features/fees/parse";
+import { readCycle } from "@/features/billing/cycle";
 import type { FormState } from "@/app/login/actions";
 import { parseCustomFields, type FieldDef } from "./custom-fields";
 
@@ -61,39 +68,78 @@ export async function createResident(_prev: FormState, formData: FormData): Prom
   if (!details.success) return { error: details.error.issues[0].message };
 
   const supabase = await createClient();
-  const { data: building } = await supabase.from("buildings").select("id, organization_id").eq("id", buildingId.data).maybeSingle();
+  const { data: building } = await supabase.from("buildings").select("id, organization_id, organizations(timezone)").eq("id", buildingId.data).maybeSingle();
   if (!building) return { error: "Building not found" };
+  const org = Array.isArray(building.organizations) ? building.organizations[0] : building.organizations;
 
   const custom = parseCustomFields(formData, await loadFieldDefs(supabase, building.organization_id));
   if (!custom.ok) return { error: custom.error };
 
-  const bedId = uuid.safeParse(formData.get("bedId") || undefined);
+  const get = (k: string) => String(formData.get(k) ?? "").trim();
+  const optionalId = (k: string) => { const id = uuid.safeParse(get(k)); return id.success ? id.data : undefined; };
   const v = details.data;
-  const { data: resident, error } = await supabase
-    .from("residents")
-    .insert({
-      organization_id: building.organization_id, building_id: building.id, resident_type_id: v.residentTypeId,
-      full_name: v.fullName, phone: v.phone, alt_phone: v.altPhone, guardian_name: v.guardianName,
-      guardian_phone: v.guardianPhone, address: v.address, notes: v.notes, join_date: v.joinDate, custom: custom.values,
-    })
-    .select("id")
-    .single();
-  if (error || !resident) return { error: error ? dbError(error) : "Could not save the resident" };
+  const stayUntil = get("stayUntil");
+  if (stayUntil && !isoDate.safeParse(stayUntil).success) return { error: "Enter a valid date for how long they stay" };
 
-  let notice = "";
-  if (bedId.success) {
-    const { error: stayError } = await supabase.rpc("check_in", { p_resident: resident.id, p_bed: bedId.data, p_start: v.joinDate });
-    if (stayError) notice = `?notice=${encodeURIComponent(`Saved, but the bed could not be assigned: ${dbError(stayError)}`)}`;
+  // optional parts, each only when its box was ticked
+  let fee: { plan_id: string | null; label: string; amount: number | null; cycle: string; cycle_unit?: string; cycle_every?: number; due_offset_days?: number } | undefined;
+  if (get("withRent") === "on") {
+    const amount = get("rentAmount") ? parseAmount(get("rentAmount"), true) : null;
+    if (amount && !amount.ok) return { error: `Fee: ${amount.error}` };
+    const planId = optionalId("planId") ?? null;
+    if (!planId && !amount) return { error: "Enter the fee amount" };
+    const cycle = readCycle(get, Boolean(planId));
+    if (!cycle.ok) return { error: cycle.error };
+    const payBy = get("payBy");
+    let payByDays: number | undefined;
+    if (payBy) {
+      if (!isoDate.safeParse(payBy).success) return { error: "Enter a valid date to pay by" };
+      payByDays = Math.round((Date.parse(payBy) - Date.parse(v.joinDate)) / 86_400_000);
+      if (payByDays < 0 || payByDays > 365) return { error: "The pay-by date must be within a year after the joining date" };
+    }
+    fee = {
+      plan_id: planId, label: get("rentLabel"), amount: amount?.ok ? amount.value : null,
+      cycle: cycle.cycle, ...(cycle.cycle === "every" ? { cycle_unit: cycle.unit, cycle_every: cycle.every } : {}),
+      ...(payByDays === undefined ? {} : { due_offset_days: payByDays }),
+    };
   }
-  // added from an enquiry: mark that enquiry as joined (a failure here must never lose the resident that was just saved)
-  const enquiryId = uuid.safeParse(formData.get("enquiryId") || undefined);
-  if (enquiryId.success) {
-    const { error: linkError } = await supabase.rpc("link_enquiry_resident", { p_enquiry: enquiryId.data, p_resident: resident.id });
-    if (linkError) console.error("could not link enquiry to resident", linkError.message);
-    revalidatePath(`/o/${slug}/enquiries`);
+  let deposit: { amount: number; method: string } | undefined;
+  if (get("withDeposit") === "on") {
+    const amount = parseAmount(get("depositAmount"), true);
+    const method = z.enum(PAYMENT_METHODS).safeParse(get("depositMethod"));
+    if (!amount.ok) return { error: `Deposit: ${amount.error}` };
+    if (!method.success) return { error: "Choose how the deposit was paid" };
+    deposit = { amount: amount.value, method: method.data };
   }
-  revalidatePath(`/o/${slug}/residents`);
-  redirect(`/o/${slug}/residents/${resident.id}${notice}`);
+  let payment: { amount: number; method: string; reference: string; paid_on?: string; idempotency: string } | undefined;
+  if (get("withPayment") === "on") {
+    const amount = parseAmount(get("paymentAmount"), true);
+    const method = z.enum(PAYMENT_METHODS).safeParse(get("paymentMethod"));
+    const key = optionalId("paymentKey");
+    if (!amount.ok) return { error: `Payment: ${amount.error}` };
+    if (!method.success) return { error: "Choose how the payment was made" };
+    if (!key) return { error: "Invalid request. Refresh the page and try again." };
+    payment = { amount: amount.value, method: method.data, reference: get("paymentReference").slice(0, 100), idempotency: key };
+  }
+
+  // a photo that cannot be used is reported before anything is saved
+  const photo = await processPhoto(formData.get("photo"));
+  if (photo && !photo.ok) return { error: photo.error };
+
+  // One database call saves the person, bed, rent, deposit and payment together, or nothing at all.
+  const { data: residentId, error } = await supabase.rpc("add_resident_full", {
+    p_building: building.id,
+    p_resident: {
+      resident_type_id: v.residentTypeId, full_name: v.fullName, phone: v.phone, alt_phone: v.altPhone, guardian_name: v.guardianName,
+      guardian_phone: v.guardianPhone, address: v.address, notes: v.notes, join_date: v.joinDate, stay_until: stayUntil || null, custom: custom.values,
+    } as Json,
+    p_bed: optionalId("bedId"), p_fee: fee, p_deposit: deposit, p_payment: payment ? { ...payment, paid_on: todayIn(org?.timezone ?? "Asia/Kolkata") } : undefined,
+    p_enquiry: optionalId("enquiryId"), p_reservation: optionalId("reservationId"),
+  });
+  if (error || !residentId) return { error: error ? dbError(error) : "Could not save the resident" };
+  const photoProblem = photo?.ok ? await savePhoto(supabase, residentId, photo.image) : null;
+  revalidatePath(`/o/${slug}`, "layout");
+  redirect(`/o/${slug}/residents/${residentId}${photoProblem ? `?notice=${encodeURIComponent("Resident added, but the photo could not be saved. Add it again below.")}` : ""}`);
 }
 
 export async function updateResident(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -140,21 +186,6 @@ export async function checkInResident(_prev: FormState, formData: FormData): Pro
   revalidatePath(`/o/${slug}/residents`, "layout");
   revalidatePath("/me");
   return { success: "Checked in" };
-}
-
-export async function transferResident(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const slug = String(formData.get("slug"));
-  const parsed = z.object({ residentId: uuid, bedId: uuid, date: isoDate }).safeParse({
-    residentId: formData.get("residentId"), bedId: formData.get("bedId"), date: formData.get("date"),
-  });
-  if (!parsed.success) return { error: "Choose the new bed and the move date" };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("transfer_bed", { p_resident: parsed.data.residentId, p_new_bed: parsed.data.bedId, p_date: parsed.data.date });
-  if (error) return { error: dbError(error) };
-  revalidatePath(`/o/${slug}/residents`, "layout");
-  revalidatePath("/me");
-  return { success: "Moved to the new bed" };
 }
 
 export async function reviewBedChangeRequest(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -298,4 +329,42 @@ export async function archiveResidentDocument(_prev: FormState, formData: FormDa
 
   revalidatePath(`/o/${slug}/residents/${residentId.data}`);
   return { success: "Document removed" };
+}
+
+/**
+ * Deletes a resident who was added by mistake. The database refuses if the person has fees, payments or complaints on
+ * record (then they should be checked out instead, so the history stays). On success the things that live outside the
+ * resident row are cleaned up too: the portal login and the uploaded ID documents.
+ */
+export async function deleteResident(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const slug = String(formData.get("slug"));
+  const residentId = uuid.safeParse(formData.get("residentId"));
+  if (!residentId.success) return { error: "Invalid resident" };
+  const supabase = await createClient();
+
+  // read what must be cleaned up afterwards, with the caller's own permissions
+  const [{ data: link }, { data: docs }] = await Promise.all([
+    supabase.from("resident_logins").select("profile_id").eq("resident_id", residentId.data).maybeSingle(),
+    supabase.from("attachments").select("id, storage_path").eq("entity_type", "resident_document").eq("entity_id", residentId.data),
+  ]);
+
+  const { error } = await supabase.rpc("delete_resident", { p_resident: residentId.data });
+  if (error) return { error: error.code === "23503" ? "That resident no longer exists. Refresh the page." : dbError(error) };
+
+  // the resident is gone; tidy up (a failure here never brings the resident back, it only leaves a harmless leftover)
+  try {
+    await deletePhotoFile(residentId.data);
+    if (link) await deleteAccount(link.profile_id);
+    if (docs?.length) {
+      const admin = createAdminClient();
+      await admin.storage.from("attachments").remove(docs.map((d) => d.storage_path));
+      await admin.from("attachments").delete().in("id", docs.map((d) => d.id));
+    }
+  } catch (e) {
+    console.error("resident deleted, but cleanup of login or documents failed", e);
+  }
+  revalidatePath(`/o/${slug}/residents`);
+  revalidatePath(`/o/${slug}`, "layout");
+  redirect(`/o/${slug}/residents`);
 }

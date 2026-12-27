@@ -32,8 +32,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           <div className="auth-rise flex w-full max-w-sm flex-col items-center text-center">
             <Crest className="aspect-square w-full max-w-[22rem] rounded-full shadow-[0_0_0_6px_rgb(225_234_219_/_0.14),0_24px_60px_-20px_rgb(0_0_0_/_0.55)] xl:max-w-[25rem]" />
             <Rule className="mt-10 w-40 text-[#e1eadb]" />
-            <p className="mt-6 text-balance font-display text-2xl leading-snug">Rooms, rent and residents, kept in order.</p>
-            <p className="mt-3 text-balance text-sm leading-6 text-[#e1eadb]/70">For PG and hostel owners and the people who run the day-to-day.</p>
+            <p className="mt-6 text-balance font-display text-2xl leading-snug">Property management for PGs and hostels</p>
           </div>
         </div>
       </aside>

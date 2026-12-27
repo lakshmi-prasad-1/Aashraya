@@ -85,7 +85,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ slug
           <ActionForm action={addInventoryItem} hidden={{ slug, buildingId }} className="space-y-3">
             <div className="grid gap-3 md:grid-cols-3">
               <div>
-                <Field label="Item" name="itemName" list="item-types" required placeholder="e.g. Ceiling fan" hint="Pick from the list or type a new one." />
+                <Field label="Item" name="itemName" list="item-types" required placeholder="e.g. Ceiling fan" />
                 <datalist id="item-types">{(types.data ?? []).map((t) => <option key={t.id} value={t.name} />)}</datalist>
               </div>
               <Select label="Where is it?" name="location" defaultValue="building">
@@ -124,7 +124,7 @@ export default async function InventoryPage({ params }: { params: Promise<{ slug
         {items.error ? (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-800">Could not load the inventory. Please refresh.</p>
         ) : groups.size === 0 ? (
-          <EmptyState icon="info" title="No inventory yet">{canManage ? "Add fans, lights, beds and other items above." : "Nothing has been recorded for this building."}</EmptyState>
+          <EmptyState icon="info" title="No inventory yet" />
         ) : null}
         {[...groups.entries()].map(([location, list]) => (
           <Card key={location}>
